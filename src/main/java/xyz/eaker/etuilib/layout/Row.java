@@ -72,9 +72,15 @@ public class Row extends UIElement {
         // Pass 2: distribute remaining width among weighted children
         if (totalWeight > 0f) {
             int remaining = inner.hasBoundedWidth() ? Math.max(0, inner.maxW() - usedWidth) : 0;
+            float remainingWeight = totalWeight;
+            int remainingPixels = remaining;
             for (UIElement child : visibleChildren) {
                 if (child.flexWeight() <= 0f) continue;
-                int share = Math.round(remaining * (child.flexWeight() / totalWeight));
+                int share = remainingWeight <= child.flexWeight()
+                        ? remainingPixels
+                        : Math.min(remainingPixels, Math.round(remainingPixels * (child.flexWeight() / remainingWeight)));
+                remainingPixels = Math.max(0, remainingPixels - share);
+                remainingWeight -= child.flexWeight();
                 Align effectiveAlign = child.alignSelf() != null ? child.alignSelf() : alignCross;
                 int minChildH = (effectiveAlign == Align.STRETCH && inner.hasBoundedHeight())
                         ? Math.max(0, inner.maxH() - child.margin().vertical())

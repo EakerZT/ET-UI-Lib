@@ -1,5 +1,6 @@
 package xyz.eaker.etuilib.widget;
 
+import xyz.eaker.etuilib.core.Align;
 import xyz.eaker.etuilib.core.Constraints;
 import xyz.eaker.etuilib.core.Reactive;
 import xyz.eaker.etuilib.core.Size;
@@ -19,6 +20,7 @@ public class Label extends UIElement {
     private boolean shadow = false;
     private boolean wrap = false;
     private int lineGap = 2;
+    private Align textAlign = Align.START;
     private Reactive.Effect textEffect;
     private Object lastTrackedContent;
     private List<?> cachedWrappedLines = List.of();
@@ -137,6 +139,15 @@ public class Label extends UIElement {
         return this;
     }
 
+    public Label textAlign(Align align) {
+        this.textAlign = align != null ? align : Align.START;
+        return this;
+    }
+
+    public Align textAlign() {
+        return textAlign;
+    }
+
     public Object currentContent() {
         if (richTextSupplier != null) {
             return richTextSupplier.get();
@@ -197,22 +208,37 @@ public class Label extends UIElement {
     @Override
     protected void onRender(IUICanvas canvas) {
         int color = colorSupplier != null ? colorSupplier.getAsInt() : canvas.theme().textPrimary();
-        int x = globalRect.x() + padding.left();
+        int innerX = globalRect.x() + padding.left();
+        int innerW = Math.max(0, globalRect.width() - padding.horizontal());
         int y = globalRect.y() + padding.top();
 
         if (wrap) {
-            int maxW = Math.max(1, globalRect.width() - padding.horizontal());
+            int maxW = Math.max(1, innerW);
             List<?> lines = !cachedWrappedLines.isEmpty()
                     ? cachedWrappedLines
                     : canvas.splitRichText(currentContent(), maxW);
             int lineH = canvas.fontHeight();
             for (int i = 0; i < lines.size(); i++) {
-                drawLine(canvas, lines.get(i), x, y + i * (lineH + lineGap), color);
+                Object line = lines.get(i);
+                drawLine(canvas, line, alignedX(canvas, line, innerX, innerW), y + i * (lineH + lineGap), color);
             }
             return;
         }
 
-        drawLine(canvas, currentContent(), x, y, color);
+        Object content = currentContent();
+        drawLine(canvas, content, alignedX(canvas, content, innerX, innerW), y, color);
+    }
+
+    private int alignedX(IUICanvas canvas, Object line, int innerX, int innerW) {
+        if (textAlign == Align.START || textAlign == Align.STRETCH || line == null) {
+            return innerX;
+        }
+        int lineW = line instanceof String s ? canvas.measureTextWidth(s) : canvas.measureRichTextWidth(line);
+        return switch (textAlign) {
+            case CENTER -> innerX + Math.max(0, (innerW - lineW) / 2);
+            case END -> innerX + Math.max(0, innerW - lineW);
+            default -> innerX;
+        };
     }
 
     private void drawLine(IUICanvas canvas, Object line, int x, int y, int color) {

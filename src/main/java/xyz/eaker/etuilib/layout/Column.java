@@ -72,9 +72,15 @@ public class Column extends UIElement {
         // Pass 2: distribute remaining height among weighted children
         if (totalWeight > 0f) {
             int remaining = inner.hasBoundedHeight() ? Math.max(0, inner.maxH() - usedHeight) : 0;
+            float remainingWeight = totalWeight;
+            int remainingPixels = remaining;
             for (UIElement child : visibleChildren) {
                 if (child.flexWeight() <= 0f) continue;
-                int share = Math.round(remaining * (child.flexWeight() / totalWeight));
+                int share = remainingWeight <= child.flexWeight()
+                        ? remainingPixels
+                        : Math.min(remainingPixels, Math.round(remainingPixels * (child.flexWeight() / remainingWeight)));
+                remainingPixels = Math.max(0, remainingPixels - share);
+                remainingWeight -= child.flexWeight();
                 Constraints childConstraints = new Constraints(
                         0,
                         inner.hasBoundedWidth() ? Math.max(0, inner.maxW() - child.margin().horizontal()) : Constraints.UNBOUNDED,

@@ -32,6 +32,7 @@ public class WindowFrame extends UIElement {
     private int tabIconWidth = 16;
     private int tabIconHeight = 16;
     private Align tabAlign = Align.END;
+    private int tabOffsetX = 0;
 
     private int leftTabWidth = 22;
     private int leftTabHeight = 22;
@@ -251,6 +252,14 @@ public class WindowFrame extends UIElement {
         return this;
     }
 
+    public WindowFrame tabOffsetX(int offsetX) {
+        if (this.tabOffsetX != offsetX) {
+            this.tabOffsetX = offsetX;
+            markLayoutDirty();
+        }
+        return this;
+    }
+
     public WindowFrame leftTabSize(int width, int height) {
         this.leftTabWidth = Math.max(8, width);
         this.leftTabHeight = Math.max(8, height);
@@ -462,9 +471,9 @@ public class WindowFrame extends UIElement {
         if (!tabButtons.isEmpty()) {
             int totalTabsW = tabButtons.size() * tabWidth + Math.max(0, tabButtons.size() - 1) * tabGap;
             int startX = switch (tabAlign) {
-                case START -> panelX;
-                case CENTER -> panelX + (panelSize.width() - totalTabsW) / 2;
-                default -> panelX + panelSize.width() - totalTabsW;
+                case START -> panelX + tabOffsetX;
+                case CENTER -> panelX + (panelSize.width() - totalTabsW) / 2 + tabOffsetX;
+                default -> panelX + panelSize.width() - totalTabsW + tabOffsetX;
             };
             int tabY = panelY - tabHeight + OVERLAP;
             for (int i = 0; i < tabButtons.size(); i++) {

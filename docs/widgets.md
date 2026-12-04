@@ -16,7 +16,7 @@
 | `.richTitleTab(Object component)` / `.richTitleTab(Object, Integer)` | 富文本左上标题耳廓 |
 | `.topRightTabs(DynamicTabController)` | 顶部动态 Tab 栏（3 层 `zIndex` 实现选中 Tab 与主面板无缝融合） |
 | `.leftTabs(DynamicTabController)` | 左侧竖排动态 Tab 栏 |
-| `.tabSize(w, h)` / `.tabGap(gap)` / `.tabIconSize(w, h)` / `.tabAlign(Align)` | 调整顶部 Tab 尺寸与对齐（默认 `22x22`, `gap=2`, `Align.END`） |
+| `.tabSize(w, h)` / `.tabGap(gap)` / `.tabIconSize(w, h)` / `.tabAlign(Align)` / `.tabOffsetX(int)` | 调整顶部 Tab 尺寸、对齐与水平偏移（默认 `22x22`, `gap=2`, `Align.END`, `offsetX=0`） |
 | `.leftTabSize(w, h)` / `.leftTabGap(gap)` / `.leftTabOffsetY(y)` / `.leftTabIconSize(w, h)` | 调整左侧 Tab 尺寸与偏移 |
 | `.leftAttachment(UIElement, offsetY, gapFromPanel)` | 左侧悬浮工具栏（与主面板保持指定像素间距） |
 | `.addLeftEar(UIElement, offsetY)` / `.addLeftEarBottom(UIElement, bottomOffset)` / `.clearLeftEars()` | 左侧无缝融合耳廓（支持添加多个，配合 `UI.leftEar(content)`） |
@@ -54,7 +54,7 @@ UI.window(frame -> {
 
 | 控件 | DSL 工厂 | 关键配置方法 |
 | :--- | :--- | :--- |
-| **`Label`** | `UI.label(String)`<br>`UI.label(Supplier<String>)`<br>`UI.richLabel(Object)`<br>`UI.richLabel(Supplier<?>)` | `.text(...)` / `.richText(...)`<br>`.wrap(boolean)` / `.lineGap(int)`<br>`.color(int argb)` / `.color(IntSupplier)`<br>`.shadow(boolean)` |
+| **`Label`** | `UI.label(String)`<br>`UI.label(Supplier<String>)`<br>`UI.richLabel(Object)`<br>`UI.richLabel(Supplier<?>)` | `.text(...)` / `.richText(...)`<br>`.wrap(boolean)` / `.lineGap(int)` / `.textAlign(Align)`<br>`.color(int argb)` / `.color(IntSupplier)`<br>`.shadow(boolean)` |
 | **`Button`** | `UI.button(String)`<br>`UI.richButton(Object)`<br>`UI.iconButton(IDrawable)` | `.style(Button.Style.TEXT \| ICON)`<br>`.icon(IDrawable)` / `.iconPadding(int)` / `.iconSize(w, h)`<br>`.selectedWhen(BooleanSupplier)` / `.selectionMode(boolean)`<br>`.onlyWhen(BooleanSupplier)`（条件触发点击）<br>`.playSoundOnClick(boolean)` / `.hoverOverlay(IDrawable)`<br>`.onClick(Consumer<IUIEvent.MouseClick>)` |
 | **`TextField`** | `UI.textField(State<String>)` | `.maxLength(int)` / `.placeholder(String)`<br>`.numericOnly()` / `.validator(Predicate<String>)`<br>`.clearOnRightClick(boolean)`<br>`.borderColor(Integer)` / `.selectionColor(int)`<br>`.onSubmit(Consumer<String>)` / `.onCancel(Runnable)` |
 | **`InlineEditableLabel`** | `UI.inlineEditableLabel(State<String>)` | 双击或触发 `beginEdit()` 切换为内联输入框 + 确认/取消按钮<br>`.inputWidth(int)` / `.maxLength(int)` / `.validator(...)` / `.onCommit(Consumer<String>)` |
