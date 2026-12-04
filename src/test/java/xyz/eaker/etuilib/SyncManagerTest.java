@@ -1,9 +1,9 @@
 package xyz.eaker.etuilib;
 
 import xyz.eaker.etuilib.sync.SyncAction;
-import xyz.eaker.etuilib.sync.SyncCodec;
+import xyz.eaker.etuilib.sync.ISyncCodec;
 import xyz.eaker.etuilib.sync.SyncManager;
-import xyz.eaker.etuilib.sync.SyncTransport;
+import xyz.eaker.etuilib.sync.ISyncTransport;
 import xyz.eaker.etuilib.sync.SyncValue;
 import org.junit.jupiter.api.Test;
 
@@ -19,7 +19,7 @@ class SyncManagerTest {
         AtomicInteger serverAmperage = new AtomicInteger(2);
 
         SyncManager[] refs = new SyncManager[2]; // [0] = server, [1] = client
-        SyncTransport serverTransport = new SyncTransport() {
+        ISyncTransport serverTransport = new ISyncTransport() {
             @Override
             public void sendToClient(String key, byte[] payload) {
                 s2cPackets.incrementAndGet();
@@ -29,7 +29,7 @@ class SyncManagerTest {
             @Override
             public void sendToServer(String key, byte[] payload) {}
         };
-        SyncTransport clientTransport = new SyncTransport() {
+        ISyncTransport clientTransport = new ISyncTransport() {
             @Override
             public void sendToClient(String key, byte[] payload) {}
 
@@ -46,12 +46,12 @@ class SyncManagerTest {
 
         // Server clamps requested amperage into [1, 16]
         serverSync.syncTabValue("hatch", "amperage", SyncValue.readWrite(
-                SyncCodec.INT, 0,
+                ISyncCodec.INT, 0,
                 serverAmperage::get,
                 requested -> serverAmperage.set(Math.max(1, Math.min(16, requested)))
         ));
         SyncValue<Integer> clientAmperage = clientSync.syncTabValue("hatch", "amperage", SyncValue.readWrite(
-                SyncCodec.INT, 0, null, null
+                ISyncCodec.INT, 0, null, null
         ));
 
         // Initial broadcast syncs 2 -> client
@@ -72,10 +72,10 @@ class SyncManagerTest {
 
         // Pure C2S SyncAction test
         AtomicInteger clearedCount = new AtomicInteger();
-        serverSync.syncAction("clear_grid", new SyncAction<>(SyncCodec.BOOLEAN, flag -> {
+        serverSync.syncAction("clear_grid", new SyncAction<>(ISyncCodec.BOOLEAN, flag -> {
             if (flag) clearedCount.incrementAndGet();
         }));
-        SyncAction<Boolean> clientClear = clientSync.syncAction("clear_grid", new SyncAction<>(SyncCodec.BOOLEAN, b -> {}));
+        SyncAction<Boolean> clientClear = clientSync.syncAction("clear_grid", new SyncAction<>(ISyncCodec.BOOLEAN, b -> {}));
 
         clientClear.invoke(true);
         assertEquals(1, clearedCount.get());
@@ -86,11 +86,11 @@ class SyncManagerTest {
     @Test
     void tabActionsUnregisterEnumCodecAndSlotGroupPriorities() {
         SyncManager[] refs = new SyncManager[2];
-        SyncTransport serverTransport = new SyncTransport() {
+        ISyncTransport serverTransport = new ISyncTransport() {
             @Override public void sendToClient(String key, byte[] payload) { refs[1].receiveFromServer(key, payload); }
             @Override public void sendToServer(String key, byte[] payload) {}
         };
-        SyncTransport clientTransport = new SyncTransport() {
+        ISyncTransport clientTransport = new ISyncTransport() {
             @Override public void sendToClient(String key, byte[] payload) {}
             @Override public void sendToServer(String key, byte[] payload) { refs[0].receiveFromClient(key, payload); }
         };
@@ -102,7 +102,7 @@ class SyncManagerTest {
 
         // Enum codec + tab-scoped value & zero-arg action
         var modeRef = new java.util.concurrent.atomic.AtomicReference<>(RedstoneMode.IGNORED);
-        var modeCodec = SyncCodec.enumCodec(RedstoneMode.class);
+        var modeCodec = ISyncCodec.enumCodec(RedstoneMode.class);
 
         server.syncTabValue("cover_rs", "mode", SyncValue.readWrite(modeCodec, RedstoneMode.IGNORED, modeRef::get, modeRef::set));
         SyncValue<RedstoneMode> clientMode = client.syncTabValue("cover_rs", "mode", SyncValue.readWrite(modeCodec, RedstoneMode.IGNORED, null, null));

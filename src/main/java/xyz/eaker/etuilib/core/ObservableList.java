@@ -12,11 +12,11 @@ import java.util.function.Predicate;
  * Reading via {@link #view()}, {@link #size()}, {@link #isEmpty()}, or {@link #get(int)}
  * automatically participates in {@link Reactive} dependency collection.
  */
-public class ObservableList<T> implements Reactive.Dependency {
+public class ObservableList<T> implements Reactive.IDependency {
 
     private final List<T> items = new ArrayList<>();
     private final List<Consumer<List<T>>> listeners = new CopyOnWriteArrayList<>();
-    private final List<Reactive.Observer> observers = new CopyOnWriteArrayList<>();
+    private final List<Reactive.IObserver> observers = new CopyOnWriteArrayList<>();
 
     public ObservableList() {}
 
@@ -82,14 +82,14 @@ public class ObservableList<T> implements Reactive.Dependency {
     }
 
     @Override
-    public void addObserver(Reactive.Observer observer) {
+    public void addObserver(Reactive.IObserver observer) {
         if (!observers.contains(observer)) {
             observers.add(observer);
         }
     }
 
     @Override
-    public void removeObserver(Reactive.Observer observer) {
+    public void removeObserver(Reactive.IObserver observer) {
         observers.remove(observer);
     }
 

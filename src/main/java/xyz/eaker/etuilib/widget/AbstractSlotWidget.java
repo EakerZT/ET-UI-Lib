@@ -2,12 +2,12 @@ package xyz.eaker.etuilib.widget;
 
 import xyz.eaker.etuilib.core.Constraints;
 import xyz.eaker.etuilib.core.Rect;
-import xyz.eaker.etuilib.core.ResourceHoverable;
+import xyz.eaker.etuilib.core.IResourceHoverable;
 import xyz.eaker.etuilib.core.Size;
 import xyz.eaker.etuilib.core.UIElement;
-import xyz.eaker.etuilib.render.Drawable;
+import xyz.eaker.etuilib.render.IDrawable;
 import xyz.eaker.etuilib.render.ThemeSlot;
-import xyz.eaker.etuilib.render.UICanvas;
+import xyz.eaker.etuilib.render.IUICanvas;
 
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
@@ -19,13 +19,13 @@ import java.util.function.Supplier;
  * <p>Provides unified layered decoration:
  * <ol>
  *   <li>Themed slot recessed background ({@link ThemeSlot#SLOT} or custom theme slot)</li>
- *   <li>Underlay hint icon ({@link #hintOverlay(Drawable, HintMode)}, e.g. battery/mold/fluid drop)</li>
- *   <li>Slot content ({@link #onRenderContent(UICanvas, Rect)})</li>
+ *   <li>Underlay hint icon ({@link #hintOverlay(IDrawable, HintMode)}, e.g. battery/mold/fluid drop)</li>
+ *   <li>Slot content ({@link #onRenderContent(IUICanvas, Rect)})</li>
  *   <li>Optional hover highlight</li>
  *   <li>Foreground overlay ({@link #foregroundOverlay(Supplier)}, e.g. lock/red-cross badge)</li>
  * </ol>
  */
-public abstract class AbstractSlotWidget extends UIElement implements ResourceHoverable {
+public abstract class AbstractSlotWidget extends UIElement implements IResourceHoverable {
 
     public enum HintMode {
         /** Draw hint overlay only when the slot is currently empty (default). */
@@ -35,9 +35,9 @@ public abstract class AbstractSlotWidget extends UIElement implements ResourceHo
     }
 
     protected String backgroundThemeSlot = ThemeSlot.SLOT;
-    protected Drawable hintOverlay;
+    protected IDrawable hintOverlay;
     protected HintMode hintMode = HintMode.WHEN_EMPTY;
-    protected Supplier<Drawable> foregroundOverlaySupplier;
+    protected Supplier<IDrawable> foregroundOverlaySupplier;
     protected boolean highlightOnHover = true;
     protected boolean vanillaDualHighlight = true;
     protected int hoverHighlightColor = 0x60FFFFFF;
@@ -55,22 +55,22 @@ public abstract class AbstractSlotWidget extends UIElement implements ResourceHo
     /**
      * Sets an underlay hint icon drawn inside the 16x16 inner slot rect when the slot is empty.
      */
-    public AbstractSlotWidget hintIcon(Drawable hint) {
+    public AbstractSlotWidget hintIcon(IDrawable hint) {
         return hintOverlay(hint, HintMode.WHEN_EMPTY);
     }
 
-    public AbstractSlotWidget hintOverlay(Drawable hint, HintMode mode) {
+    public AbstractSlotWidget hintOverlay(IDrawable hint, HintMode mode) {
         this.hintOverlay = hint;
         this.hintMode = mode != null ? mode : HintMode.WHEN_EMPTY;
         return this;
     }
 
-    public AbstractSlotWidget foregroundOverlay(Drawable overlay) {
+    public AbstractSlotWidget foregroundOverlay(IDrawable overlay) {
         this.foregroundOverlaySupplier = overlay != null ? () -> overlay : null;
         return this;
     }
 
-    public AbstractSlotWidget foregroundOverlay(Supplier<Drawable> overlaySupplier) {
+    public AbstractSlotWidget foregroundOverlay(Supplier<IDrawable> overlaySupplier) {
         this.foregroundOverlaySupplier = overlaySupplier;
         return this;
     }
@@ -125,7 +125,7 @@ public abstract class AbstractSlotWidget extends UIElement implements ResourceHo
     }
 
     @Override
-    protected void onRender(UICanvas canvas) {
+    protected void onRender(IUICanvas canvas) {
         int tint = effectiveTint();
         if (background == null) {
             if (!canvas.drawThemed(backgroundThemeSlot, globalRect.x(), globalRect.y(), globalRect.width(), globalRect.height(), tint)) {
@@ -153,7 +153,7 @@ public abstract class AbstractSlotWidget extends UIElement implements ResourceHo
         }
 
         if (foregroundOverlaySupplier != null) {
-            Drawable fg = foregroundOverlaySupplier.get();
+            IDrawable fg = foregroundOverlaySupplier.get();
             if (fg != null) {
                 fg.draw(canvas, inner);
             }
@@ -163,7 +163,7 @@ public abstract class AbstractSlotWidget extends UIElement implements ResourceHo
     /**
      * Subclasses render their fluid/item/quantity content inside the 16x16 inner rect.
      */
-    protected void onRenderContent(UICanvas canvas, Rect inner) {}
+    protected void onRenderContent(IUICanvas canvas, Rect inner) {}
 
     @Override
     public Object hoveredResource() {

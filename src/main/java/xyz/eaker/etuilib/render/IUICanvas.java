@@ -7,7 +7,7 @@ import xyz.eaker.etuilib.core.UICursor;
  * Thin rendering abstraction isolating UI widgets from Minecraft 26.x GuiGraphics changes.
  * Supports texture + multiplicative tint rendering with automatic procedural 3D-bevel fallback.
  */
-public interface UICanvas {
+public interface IUICanvas {
 
     default UITheme theme() {
         return UITheme.global();

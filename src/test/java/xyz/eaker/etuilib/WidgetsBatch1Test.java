@@ -7,7 +7,7 @@ import xyz.eaker.etuilib.core.Rect;
 import xyz.eaker.etuilib.core.State;
 import xyz.eaker.etuilib.core.UIElement;
 import xyz.eaker.etuilib.core.UIRoot;
-import xyz.eaker.etuilib.render.Drawable;
+import xyz.eaker.etuilib.render.IDrawable;
 import xyz.eaker.etuilib.widget.Button;
 import xyz.eaker.etuilib.widget.ChoicePopover;
 import xyz.eaker.etuilib.widget.CollapsiblePanel;
@@ -118,7 +118,7 @@ class WidgetsBatch1Test {
     @Test
     void collapsiblePanelExpandsAndUpdatesOccupiedRects() {
         UIElement body = UI.column(c -> c.size(80, 40));
-        CollapsiblePanel drawer = UI.collapsiblePanel("I/O", Drawable.solid(0xFF39C5BB), body);
+        CollapsiblePanel drawer = UI.collapsiblePanel("I/O", IDrawable.solid(0xFF39C5BB), body);
 
         WindowFrame window = UI.window(w -> w
                 .titleTab("机器")

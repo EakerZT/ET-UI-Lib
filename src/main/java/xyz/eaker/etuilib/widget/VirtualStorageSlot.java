@@ -2,9 +2,9 @@ package xyz.eaker.etuilib.widget;
 
 import xyz.eaker.etuilib.core.Rect;
 import xyz.eaker.etuilib.core.UICursor;
-import xyz.eaker.etuilib.core.UIEvent;
-import xyz.eaker.etuilib.render.Drawable;
-import xyz.eaker.etuilib.render.UICanvas;
+import xyz.eaker.etuilib.core.IUIEvent;
+import xyz.eaker.etuilib.render.IDrawable;
+import xyz.eaker.etuilib.render.IUICanvas;
 
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -20,8 +20,8 @@ public class VirtualStorageSlot<K> extends AbstractSlotWidget {
 
     private final Supplier<K> keySupplier;
     private final LongSupplier countSupplier;
-    private Function<K, Drawable> iconRenderer;
-    private Consumer<UIEvent.MouseClick> onInteract;
+    private Function<K, IDrawable> iconRenderer;
+    private Consumer<IUIEvent.MouseClick> onInteract;
     private boolean fluidUnit = false;
 
     public VirtualStorageSlot(Supplier<K> keySupplier, LongSupplier countSupplier) {
@@ -29,12 +29,12 @@ public class VirtualStorageSlot<K> extends AbstractSlotWidget {
         this.countSupplier = countSupplier;
     }
 
-    public VirtualStorageSlot<K> iconRenderer(Function<K, Drawable> iconRenderer) {
+    public VirtualStorageSlot<K> iconRenderer(Function<K, IDrawable> iconRenderer) {
         this.iconRenderer = iconRenderer;
         return this;
     }
 
-    public VirtualStorageSlot<K> onInteract(Consumer<UIEvent.MouseClick> onInteract) {
+    public VirtualStorageSlot<K> onInteract(Consumer<IUIEvent.MouseClick> onInteract) {
         this.onInteract = onInteract;
         return this;
     }
@@ -62,13 +62,13 @@ public class VirtualStorageSlot<K> extends AbstractSlotWidget {
     }
 
     @Override
-    protected void onRenderContent(UICanvas canvas, Rect inner) {
+    protected void onRenderContent(IUICanvas canvas, Rect inner) {
         K key = keySupplier != null ? keySupplier.get() : null;
         long count = currentCount();
         if (key == null || count <= 0L) return;
 
         if (iconRenderer != null) {
-            Drawable d = iconRenderer.apply(key);
+            IDrawable d = iconRenderer.apply(key);
             if (d != null) {
                 d.draw(canvas, inner);
             }
@@ -84,18 +84,18 @@ public class VirtualStorageSlot<K> extends AbstractSlotWidget {
     }
 
     @Override
-    public void onEvent(UIEvent event) {
+    public void onEvent(IUIEvent event) {
         if (!isEffectivelyEnabled()) {
-            if (event instanceof UIEvent.MouseDown || event instanceof UIEvent.MouseClick) {
+            if (event instanceof IUIEvent.MouseDown || event instanceof IUIEvent.MouseClick) {
                 event.consume();
             }
             return;
         }
-        if (event instanceof UIEvent.MouseDown down && onInteract != null) {
+        if (event instanceof IUIEvent.MouseDown down && onInteract != null) {
             down.consume();
             return;
         }
-        if (event instanceof UIEvent.MouseClick click && onInteract != null) {
+        if (event instanceof IUIEvent.MouseClick click && onInteract != null) {
             if (root != null) root.playClickSound();
             onInteract.accept(click);
             click.consume();

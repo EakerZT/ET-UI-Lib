@@ -4,9 +4,9 @@ import xyz.eaker.etuilib.core.Constraints;
 import xyz.eaker.etuilib.core.Reactive;
 import xyz.eaker.etuilib.core.Size;
 import xyz.eaker.etuilib.core.UIElement;
-import xyz.eaker.etuilib.core.UIEvent;
-import xyz.eaker.etuilib.render.Drawable;
-import xyz.eaker.etuilib.render.UICanvas;
+import xyz.eaker.etuilib.core.IUIEvent;
+import xyz.eaker.etuilib.render.IDrawable;
+import xyz.eaker.etuilib.render.IUICanvas;
 
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
@@ -27,11 +27,11 @@ public class Button extends UIElement {
     private Supplier<?> richTextSupplier;
     private Reactive.Effect textEffect;
     private Object lastTrackedText;
-    private Drawable icon;
+    private IDrawable icon;
     private int iconPadding = 0;
     private Integer iconWidth;
     private Integer iconHeight;
-    private Drawable hoverOverlay;
+    private IDrawable hoverOverlay;
     private Integer textColor;
     private Integer bgColor;
     private Integer hoverBgColor;
@@ -134,7 +134,7 @@ public class Button extends UIElement {
         return textSupplier != null ? textSupplier.get() : null;
     }
 
-    public Button icon(Drawable icon) {
+    public Button icon(IDrawable icon) {
         this.icon = icon;
         return this;
     }
@@ -160,7 +160,7 @@ public class Button extends UIElement {
      * Optional overlay drawn on hover for transparent/custom-background icon buttons.
      * Standard themed buttons rely on {@code ThemeSlot.BUTTON_HOVER} texture instead.
      */
-    public Button hoverOverlay(Drawable hoverOverlay) {
+    public Button hoverOverlay(IDrawable hoverOverlay) {
         this.hoverOverlay = hoverOverlay;
         return this;
     }
@@ -268,7 +268,7 @@ public class Button extends UIElement {
     }
 
     @Override
-    protected void onRender(UICanvas canvas) {
+    protected void onRender(IUICanvas canvas) {
         var t = canvas.theme();
         boolean active = isEffectivelyEnabled();
         boolean selected = isSelected();
@@ -344,18 +344,18 @@ public class Button extends UIElement {
     }
 
     @Override
-    public void onEvent(UIEvent event) {
+    public void onEvent(IUIEvent event) {
         if (!isEffectivelyEnabled()) {
-            if (event instanceof UIEvent.MouseDown || event instanceof UIEvent.MouseClick) {
+            if (event instanceof IUIEvent.MouseDown || event instanceof IUIEvent.MouseClick) {
                 event.consume();
             }
             return;
         }
-        if (event instanceof UIEvent.MouseDown down) {
+        if (event instanceof IUIEvent.MouseDown down) {
             down.consume();
             return;
         }
-        if (event instanceof UIEvent.MouseClick click) {
+        if (event instanceof IUIEvent.MouseClick click) {
             boolean noOp = (selectionMode && isSelected())
                     || (actionCondition != null && !actionCondition.getAsBoolean());
             if (!noOp) {

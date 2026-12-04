@@ -1,0 +1,122 @@
+package xyz.eaker.etuilib.neoforge;
+
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.Slot;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import xyz.eaker.etuilib.core.UIElement;
+import xyz.eaker.etuilib.render.UITheme;
+import xyz.eaker.etuilib.widget.UI;
+
+import java.util.Objects;
+import java.util.function.Supplier;
+
+/**
+ * Single generic {@link ETMenu} automatically registered by {@link ETUIMod} to host
+ * any {@link ETUIFactory} + {@link IETUIBaseHolder} UI on both server and client.
+ */
+public final class ETDynamicMenu extends ETMenu {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(ETDynamicMenu.class);
+
+    private final ETUIFactory<Object> factory;
+    private final Object data;
+    private final UIElement builtUI;
+    private final UITheme theme;
+
+    @SuppressWarnings("unchecked")
+    public <D> ETDynamicMenu(int containerId, Inventory playerInventory, ETUIFactory<D> factory, D data) {
+        super(ETUIMod.DYNAMIC_MENU.get(), containerId, playerInventory.player);
+        this.factory = (ETUIFactory<Object>) Objects.requireNonNull(factory, "factory");
+        this.data = Objects.requireNonNull(data, "data");
+
+        boolean isClient = player.level().isClientSide();
+        IETUIBaseHolder<D> holder = factory.resolveHolder(data);
+        if (holder == null) {
+            LOGGER.warn("ETUIFactory {} could not resolve holder on {} for data {}",
+                    factory.id(), isClient ? "client" : "server", data);
+            this.builtUI = isClient ? UI.column() : null;
+            this.theme = null;
+            return;
+        }
+
+        ETUIContext<D> ctx = new ETUIContext<>(
+                data,
+                player,
+                playerInventory,
+                isClient,
+                this.syncManager,
+                new ETUIContext.ISlotRegistrar() {
+                    @Override
+                    public <S extends Slot> S addGroupedSlot(S slot, String groupName) {
+                        return ETDynamicMenu.this.addGroupedSlot(slot, groupName);
+                    }
+
+                    @Override
+                    public ETSlot addNamedSlot(String key, ETSlot slot, String groupName) {
+                        return ETDynamicMenu.this.addNamedSlot(key, slot, groupName);
+                    }
+
+                    @Override
+                    public ETSlot getOrCreateSlot(String key, Supplier<ETSlot> factory, String groupName) {
+                        return ETDynamicMenu.this.getOrCreateSlot(key, factory, groupName);
+                    }
+
+                    @Override
+                    public void addPlayerInventorySlots(Inventory inv) {
+                        ETDynamicMenu.this.addPlayerInventorySlots(inv);
+                    }
+                }
+        );
+
+        UIElement root = holder.buildUI(ctx);
+        this.builtUI = isClient ? (root != null ? root : UI.column()) : null;
+        this.theme = ctx.theme() != null ? ctx.theme() : factory.theme(data);
+    }
+
+    /**
+     * Client-side network factory invoked by NeoForge's {@code IMenuTypeExtension}.
+     */
+    public static ETDynamicMenu fromNetwork(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf buf) {
+        Identifier factoryId = buf.readIdentifier();
+        ETUIFactory<?> rawFactory = ETUIManager.factory(factoryId);
+        if (rawFactory == null) {
+            throw new IllegalStateException("Unknown ETUIFactory id received from server: " + factoryId);
+        }
+        return createFromFactory(containerId, playerInventory, rawFactory, buf);
+    }
+
+    private static <D> ETDynamicMenu createFromFactory(
+            int containerId,
+            Inventory playerInventory,
+            ETUIFactory<D> factory,
+            RegistryFriendlyByteBuf buf
+    ) {
+        D data = factory.readData(playerInventory.player, buf);
+        return new ETDynamicMenu(containerId, playerInventory, factory, data);
+    }
+
+    public UIElement builtUI() {
+        return builtUI;
+    }
+
+    public UITheme theme() {
+        return theme;
+    }
+
+    public ETUIFactory<?> factory() {
+        return factory;
+    }
+
+    public Object data() {
+        return data;
+    }
+
+    @Override
+    public boolean stillValid(Player player) {
+        return factory.canInteractWith(player, data);
+    }
+}

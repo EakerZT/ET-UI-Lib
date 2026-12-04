@@ -4,7 +4,7 @@ import xyz.eaker.etuilib.core.Constraints;
 import xyz.eaker.etuilib.core.Size;
 import xyz.eaker.etuilib.core.State;
 import xyz.eaker.etuilib.core.UIElement;
-import xyz.eaker.etuilib.core.UIEvent;
+import xyz.eaker.etuilib.core.IUIEvent;
 
 /**
  * Vertical pixel-level smooth ScrollView with scissor clipping and reactive scroll offset.
@@ -103,8 +103,8 @@ public class ScrollView extends UIElement {
     }
 
     @Override
-    public void onEvent(UIEvent event) {
-        if (event instanceof UIEvent.MouseScroll scroll && canScroll()) {
+    public void onEvent(IUIEvent event) {
+        if (event instanceof IUIEvent.MouseScroll scroll && canScroll()) {
             scrollBy((float) (-scroll.deltaY() * scrollStep));
             scroll.consume();
             return;

@@ -30,7 +30,7 @@
 
 ```java
 DynamicTabController tabs = new DynamicTabController(
-    new TabEntry("main", "主控", Drawable.themed(ThemeSlot.ICON_BUTTON), () -> buildMainTab()),
+    new TabEntry("main", "主控", IDrawable.themed(ThemeSlot.ICON_BUTTON), () -> buildMainTab()),
     TabEntry.ofRich("energy", Component.literal("能源仓"), energyIcon, () -> buildEnergyTab())
 );
 
@@ -55,10 +55,10 @@ UI.window(frame -> {
 | 控件 | DSL 工厂 | 关键配置方法 |
 | :--- | :--- | :--- |
 | **`Label`** | `UI.label(String)`<br>`UI.label(Supplier<String>)`<br>`UI.richLabel(Object)`<br>`UI.richLabel(Supplier<?>)` | `.text(...)` / `.richText(...)`<br>`.wrap(boolean)` / `.lineGap(int)`<br>`.color(int argb)` / `.color(IntSupplier)`<br>`.shadow(boolean)` |
-| **`Button`** | `UI.button(String)`<br>`UI.richButton(Object)`<br>`UI.iconButton(Drawable)` | `.style(Button.Style.TEXT \| ICON)`<br>`.icon(Drawable)` / `.iconPadding(int)` / `.iconSize(w, h)`<br>`.selectedWhen(BooleanSupplier)` / `.selectionMode(boolean)`<br>`.onlyWhen(BooleanSupplier)`（条件触发点击）<br>`.playSoundOnClick(boolean)` / `.hoverOverlay(Drawable)`<br>`.onClick(Consumer<UIEvent.MouseClick>)` |
+| **`Button`** | `UI.button(String)`<br>`UI.richButton(Object)`<br>`UI.iconButton(IDrawable)` | `.style(Button.Style.TEXT \| ICON)`<br>`.icon(IDrawable)` / `.iconPadding(int)` / `.iconSize(w, h)`<br>`.selectedWhen(BooleanSupplier)` / `.selectionMode(boolean)`<br>`.onlyWhen(BooleanSupplier)`（条件触发点击）<br>`.playSoundOnClick(boolean)` / `.hoverOverlay(IDrawable)`<br>`.onClick(Consumer<IUIEvent.MouseClick>)` |
 | **`TextField`** | `UI.textField(State<String>)` | `.maxLength(int)` / `.placeholder(String)`<br>`.numericOnly()` / `.validator(Predicate<String>)`<br>`.clearOnRightClick(boolean)`<br>`.borderColor(Integer)` / `.selectionColor(int)`<br>`.onSubmit(Consumer<String>)` / `.onCancel(Runnable)` |
 | **`InlineEditableLabel`** | `UI.inlineEditableLabel(State<String>)` | 双击或触发 `beginEdit()` 切换为内联输入框 + 确认/取消按钮<br>`.inputWidth(int)` / `.maxLength(int)` / `.validator(...)` / `.onCommit(Consumer<String>)` |
-| **`ProgressBar`** | `UI.progressBar(State<Float>)`<br>`UI.progressBar(Supplier<Float>)` | 接收 `[0.0, 1.0]` 归一化进度<br>`.direction(LEFT_TO_RIGHT \| RIGHT_TO_LEFT \| BOTTOM_TO_TOP \| TOP_TO_BOTTOM)`<br>`.colors(track, fill)` / `.borderColor(int)` / `.fillDrawable(Drawable)` |
+| **`ProgressBar`** | `UI.progressBar(State<Float>)`<br>`UI.progressBar(Supplier<Float>)` | 接收 `[0.0, 1.0]` 归一化进度<br>`.direction(LEFT_TO_RIGHT \| RIGHT_TO_LEFT \| BOTTOM_TO_TOP \| TOP_TO_BOTTOM)`<br>`.colors(track, fill)` / `.borderColor(int)` / `.fillDrawable(IDrawable)` |
 | **`ScrollBar`** | `UI.scrollBar(State<Float>)`<br>`UI.scrollBar(ScrollView)`<br>`UI.scrollBar(VirtualScrollList<?>)` | `.thumbHeight(int)`<br>右侧耳廓快捷封装：`UI.scrollBarEar(scrollView, height)` / `UI.scrollBarEar(virtualList, height)` |
 
 ---
@@ -90,17 +90,17 @@ UI.window(frame -> {
 
 ## 5. 资源槽位控件（均继承 `AbstractSlotWidget`）
 
-所有槽位默认 `18x18`，自动实现 `ResourceHoverable`（悬停时可被配方查看器读取当前物品/流体），并共享统一的 5 层装饰能力：
+所有槽位默认 `18x18`，自动实现 `IResourceHoverable`（悬停时可被配方查看器读取当前物品/流体），并共享统一的 5 层装饰能力：
 - `.backgroundThemeSlot(String slotKey)`：自定义槽位背景主题槽
-- `.hintIcon(Drawable)` / `.hintOverlay(Drawable, HintMode.WHEN_EMPTY | ALWAYS)`：底纹提示图标（如电池/模具/液滴图标）
-- `.foregroundOverlay(Drawable)` / `.foregroundOverlay(Supplier<Drawable>)`：前景角标（如锁定/禁用红叉）
+- `.hintIcon(IDrawable)` / `.hintOverlay(IDrawable, HintMode.WHEN_EMPTY | ALWAYS)`：底纹提示图标（如电池/模具/液滴图标）
+- `.foregroundOverlay(IDrawable)` / `.foregroundOverlay(Supplier<IDrawable>)`：前景角标（如锁定/禁用红叉）
 - `.highlightOnHover(boolean)` / `.vanillaDualHighlight(boolean)` / `.hoverHighlightColor(int)`
 
 | 槽位控件 | DSL 工厂 | 用途与关键方法 |
 | :--- | :--- | :--- |
 | **`SlotWidget`** | `UI.slot(String key)`<br>`UI.slot(String key, String group)`<br>`UI.slot(int index)` | 绑定原版 `ETSlot` 真实容器槽位。**推荐用 `slotKey` 绑定**；`ETContainerScreen` 会在布局后自动同步 `ETSlot` 坐标与可见性。 |
 | **`PlayerInventoryWidget`** | `UI.playerInventory()` | 一键生成标准 `3x9` 背包 + `4px` 间距 + `1x9` 快捷栏，自动绑定 `player_inv_0..26` 与 `player_hotbar_0..8`。 |
-| **`FluidSlotWidget<F>`** | `UI.fluidSlot(fluidSup, amountSup, capacitySup)` | 流体储罐槽位；`.fluidRenderer(Function<F, Drawable>)`、`.fillBarMode(boolean)`、`.showAmountText(boolean)`、`.onInteract(...)`、内置 `FluidSlotWidget.formatFluidAmount(long mB)`。 |
-| **`GhostItemSlot<I>`** | `UI.ghostItemSlot(sampleSup, onSetSample)` | 幽灵物品过滤槽（实现 `GhostDropTarget`）；支持左键置入/右键清空/滚轮调量/从 JIV 拖拽投放。<br>`.carriedItemSupplier(...)` / `.itemRenderer(...)` / `.acceptFilter(...)` / `.dropConverter(...)` / `.onWheelAdjust(...)` |
-| **`GhostFluidSlot<F>`** | `UI.ghostFluidSlot(fluidSup, onSetFluid)` | 幽灵流体过滤槽（实现 `GhostDropTarget`）；支持从手持流体容器提取流体。<br>`.carriedStackSupplier(...)` / `.fluidExtractor(...)` / `.acceptFilter(...)` / `.fluidRenderer(...)` |
+| **`FluidSlotWidget<F>`** | `UI.fluidSlot(fluidSup, amountSup, capacitySup)` | 流体储罐槽位；`.fluidRenderer(Function<F, IDrawable>)`、`.fillBarMode(boolean)`、`.showAmountText(boolean)`、`.onInteract(...)`、内置 `FluidSlotWidget.formatFluidAmount(long mB)`。 |
+| **`GhostItemSlot<I>`** | `UI.ghostItemSlot(sampleSup, onSetSample)` | 幽灵物品过滤槽（实现 `IGhostDropTarget`）；支持左键置入/右键清空/滚轮调量/从 JIV 拖拽投放。<br>`.carriedItemSupplier(...)` / `.itemRenderer(...)` / `.acceptFilter(...)` / `.dropConverter(...)` / `.onWheelAdjust(...)` |
+| **`GhostFluidSlot<F>`** | `UI.ghostFluidSlot(fluidSup, onSetFluid)` | 幽灵流体过滤槽（实现 `IGhostDropTarget`）；支持从手持流体容器提取流体。<br>`.carriedStackSupplier(...)` / `.fluidExtractor(...)` / `.acceptFilter(...)` / `.fluidRenderer(...)` |
 | **`VirtualStorageSlot<K>`** | `UI.virtualStorageSlot(keySup, countSup)` | 大数量虚拟存储槽（如 AE/ME 终端格子）；`.iconRenderer(...)` / `.fluidUnit(boolean)` / `.onInteract(...)` / `VirtualStorageSlot.formatCompactCount(long)`。 |

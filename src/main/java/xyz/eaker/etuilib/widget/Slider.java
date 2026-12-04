@@ -5,9 +5,9 @@ import xyz.eaker.etuilib.core.Size;
 import xyz.eaker.etuilib.core.State;
 import xyz.eaker.etuilib.core.UICursor;
 import xyz.eaker.etuilib.core.UIElement;
-import xyz.eaker.etuilib.core.UIEvent;
+import xyz.eaker.etuilib.core.IUIEvent;
 import xyz.eaker.etuilib.render.ThemeSlot;
-import xyz.eaker.etuilib.render.UICanvas;
+import xyz.eaker.etuilib.render.IUICanvas;
 
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -172,7 +172,7 @@ public class Slider extends UIElement {
     }
 
     @Override
-    protected void onRender(UICanvas canvas) {
+    protected void onRender(IUICanvas canvas) {
         var t = canvas.theme();
         boolean active = isEffectivelyEnabled();
         boolean hovered = active && (dragging || (root != null && root.hoveredElement() == this));
@@ -218,15 +218,15 @@ public class Slider extends UIElement {
     }
 
     @Override
-    public void onEvent(UIEvent event) {
+    public void onEvent(IUIEvent event) {
         if (!isEffectivelyEnabled()) {
-            if (event instanceof UIEvent.MouseDown || event instanceof UIEvent.MouseDrag || event instanceof UIEvent.MouseScroll) {
+            if (event instanceof IUIEvent.MouseDown || event instanceof IUIEvent.MouseDrag || event instanceof IUIEvent.MouseScroll) {
                 event.consume();
             }
             return;
         }
         switch (event) {
-            case UIEvent.MouseDown down -> {
+            case IUIEvent.MouseDown down -> {
                 if (down.button() == 0) {
                     dragging = true;
                     updateFromMouseX(down.mouseX());
@@ -234,26 +234,26 @@ public class Slider extends UIElement {
                     down.consume();
                 }
             }
-            case UIEvent.MouseDrag drag -> {
+            case IUIEvent.MouseDrag drag -> {
                 if (dragging) {
                     updateFromMouseX(drag.mouseX());
                     drag.consume();
                 }
             }
-            case UIEvent.MouseUp up -> {
+            case IUIEvent.MouseUp up -> {
                 if (dragging) {
                     dragging = false;
                     up.consume();
                 }
             }
-            case UIEvent.MouseScroll scroll -> {
+            case IUIEvent.MouseScroll scroll -> {
                 if (wheelEnabled && max > min) {
                     float delta = step > 0f ? step : (max - min) * 0.05f;
                     setValue(currentValue() + (scroll.deltaY() > 0 ? delta : -delta));
                     scroll.consume();
                 }
             }
-            case UIEvent.KeyDown key -> {
+            case IUIEvent.KeyDown key -> {
                 if (max > min && (key.keyCode() == KEY_LEFT || key.keyCode() == KEY_RIGHT)) {
                     float delta = step > 0f ? step : (max - min) * 0.05f;
                     setValue(currentValue() + (key.keyCode() == KEY_RIGHT ? delta : -delta));

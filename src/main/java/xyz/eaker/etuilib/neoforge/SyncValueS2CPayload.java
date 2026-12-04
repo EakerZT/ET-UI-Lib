@@ -13,7 +13,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 public record SyncValueS2CPayload(int containerId, String key, byte[] data) implements CustomPacketPayload {
 
     public static final Type<SyncValueS2CPayload> TYPE =
-            new Type<>(Identifier.fromNamespaceAndPath(ETUILibMod.MOD_ID, "sync_value_s2c"));
+            new Type<>(Identifier.fromNamespaceAndPath(ETUIMod.MOD_ID, "sync_value_s2c"));
 
     public static final StreamCodec<FriendlyByteBuf, SyncValueS2CPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, SyncValueS2CPayload::containerId,

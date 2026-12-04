@@ -10,7 +10,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ScreenEvent;
-import xyz.eaker.etuilib.core.GhostDropTarget;
+import xyz.eaker.etuilib.core.IGhostDropTarget;
 import xyz.eaker.etuilib.core.Rect;
 import xyz.eaker.etuilib.core.UIElement;
 import xyz.eaker.etuilib.core.UIRoot;
@@ -29,7 +29,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public final class ClientOverlayManager {
 
     @FunctionalInterface
-    public interface ScreenOverlayProvider {
+    public interface IScreenOverlayProvider {
         /**
          * Builds an overlay root element for the given screen, or returns {@code null} if this
          * overlay should not be displayed on that screen.
@@ -87,7 +87,7 @@ public final class ClientOverlayManager {
         }
 
         /**
-         * Queries the resource currently hovered on the host screen (ET-UILib {@code ResourceHoverable}
+         * Queries the resource currently hovered on the host screen (ET-UILib {@code IResourceHoverable}
          * or vanilla {@code AbstractContainerScreen#getSlotUnderMouse()}).
          */
         public Object hoveredHostResource() {
@@ -110,9 +110,9 @@ public final class ClientOverlayManager {
         }
 
         /**
-         * Queries all visible {@link GhostDropTarget}s on the host screen for cross-root drag-and-drop.
+         * Queries all visible {@link IGhostDropTarget}s on the host screen for cross-root drag-and-drop.
          */
-        public List<GhostDropTarget> hostGhostDropTargets() {
+        public List<IGhostDropTarget> hostGhostDropTargets() {
             if (hostScreen instanceof ETContainerScreen<?> et && et.uiRoot() != null) {
                 return et.uiRoot().ghostDropTargets();
             }
@@ -125,13 +125,13 @@ public final class ClientOverlayManager {
 
     public static final ClientOverlayManager INSTANCE = new ClientOverlayManager();
 
-    private final List<ScreenOverlayProvider> providers = new CopyOnWriteArrayList<>();
+    private final List<IScreenOverlayProvider> providers = new CopyOnWriteArrayList<>();
     private Screen activeScreen;
     private UIRoot activeOverlayRoot;
 
     private ClientOverlayManager() {}
 
-    public Runnable registerOverlay(ScreenOverlayProvider provider) {
+    public Runnable registerOverlay(IScreenOverlayProvider provider) {
         Objects.requireNonNull(provider, "provider must not be null");
         providers.add(provider);
         return () -> providers.remove(provider);
@@ -172,7 +172,7 @@ public final class ClientOverlayManager {
         Screen screen = event.getScreen();
         OverlayContext ctx = new OverlayContext(screen);
         List<UIElement> layers = new ArrayList<>();
-        for (ScreenOverlayProvider provider : providers) {
+        for (IScreenOverlayProvider provider : providers) {
             UIElement overlay = provider.createOverlay(ctx);
             if (overlay != null) {
                 layers.add(overlay);

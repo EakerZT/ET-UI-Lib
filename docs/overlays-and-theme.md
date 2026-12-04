@@ -68,7 +68,7 @@ Runnable unregister = ClientOverlayManager.INSTANCE.registerOverlay(ctx -> {
     // 注意：overlayRoot 在 createOverlay 返回后绑定，可通过 bindLifecycle 在挂载时注册
     grid.bindLifecycle(() -> ctx.overlayRoot().addGlobalKeyListener(key -> {
         if (key.keyCode() == GLFW.GLFW_KEY_R) {
-            Object hovered = ctx.hoveredHostResource(); // 优先查 ET ResourceHoverable，回退原版 hoveredSlot
+            Object hovered = ctx.hoveredHostResource(); // 优先查 ET IResourceHoverable，回退原版 hoveredSlot
             if (hovered != null) {
                 openRecipeFor(hovered);
                 return true;
@@ -81,7 +81,7 @@ Runnable unregister = ClientOverlayManager.INSTANCE.registerOverlay(ctx -> {
 });
 ```
 
-### 2.2 拖拽协议（`DragSession` + `GhostDropTarget` + `ResourceHoverable`）
+### 2.2 拖拽协议（`DragSession` + `IGhostDropTarget` + `IResourceHoverable`）
 
 `ClientOverlayManager` 会自动将 `ctx::hostGhostDropTargets` 注入给 `overlayRoot.setExternalDropTargetsSupplier(...)`，从而原生支持**跨 `UIRoot` 拖拽原料到幽灵槽位**：
 
@@ -94,7 +94,7 @@ uiRoot.startPendingDrag(mouseX, mouseY, () ->
 ```
 
 当鼠标移动超过 `4px` 后，`UIRoot` 自动进入拖拽态：
-- 自动高亮所有 `canAcceptDrop(payload) == true` 的 `GhostDropTarget`（包括宿主容器界面中的 `GhostItemSlot` / `GhostFluidSlot`）。
+- 自动高亮所有 `canAcceptDrop(payload) == true` 的 `IGhostDropTarget`（包括宿主容器界面中的 `GhostItemSlot` / `GhostFluidSlot`）。
 - 在鼠标位置渲染 `preview` 图标。
 - 松开鼠标时命中目标自动调用 `target.acceptDrop(payload)`；按 `ESC` 或拖到空白处触发取消。
 
@@ -174,21 +174,21 @@ UITheme.register(custom);
 - **`colors` 可配置键名**：
   `panelBg`、`panelLight`、`panelDark`、`panelBorder`、`tabInactiveBg`、`slotBg`、`slotDark`、`slotLight`、`buttonBg`、`buttonHoverBg`、`buttonSelectedBg`、`buttonDisabledBg`、`buttonText`、`buttonDisabledText`、`textPrimary`、`textSecondary`、`inputBg`、`inputBorder`、`inputFocusBorder`、`inputText`、`inputPlaceholder`、`progressTrack`、`progressFill`、`popoverBackdrop`、`modalBackdrop`、`tooltipBg`、`tooltipBorder`、`tooltipText`、`tooltipSubText`。
 
-### 3.4 自定义绘制（`Drawable` & `UICanvas`）
+### 3.4 自定义绘制（`IDrawable` & `IUICanvas`）
 
 ```java
-// 快捷 Drawable
-Drawable.solid(0x88000000);
-Drawable.standardPanel();
-Drawable.slot();
-Drawable.bordered(0xFF1E1E1E, 0xFF39C5BB);
-Drawable.themed(ThemeSlot.ICON_BUTTON);
-Drawable.texture(TextureSpec.full("mymod:textures/gui/icon.png", 16, 16));
+// 快捷 IDrawable
+IDrawable.solid(0x88000000);
+IDrawable.standardPanel();
+IDrawable.slot();
+IDrawable.bordered(0xFF1E1E1E, 0xFF39C5BB);
+IDrawable.themed(ThemeSlot.ICON_BUTTON);
+IDrawable.texture(TextureSpec.full("mymod:textures/gui/icon.png", 16, 16));
 
 // 自定义绘制 lambda
-Drawable customIcon = (canvas, r) -> {
+IDrawable customIcon = (canvas, r) -> {
     canvas.drawItem(itemStack, r.x(), r.y(), null);
 };
 ```
 
-`UICanvas` 提供 `fillRect`、`fillGradient`、`drawBorder`、`drawTexture`、`drawTextureRegion`、`drawThemed`、`drawStandardPanel`、`drawSlotBackground`、`drawText`、`drawRichText`、`drawItem`、`drawFluid`、`pushScissor`/`popScissor`、`pushTranslate`/`popTranslate`、`pushScale`/`popScale` 等与平台解耦的绘制原语（在 MC 26.1 中由 `GuiGraphicsCanvas` 桥接至 `GuiGraphicsExtractor`）。
+`IUICanvas` 提供 `fillRect`、`fillGradient`、`drawBorder`、`drawTexture`、`drawTextureRegion`、`drawThemed`、`drawStandardPanel`、`drawSlotBackground`、`drawText`、`drawRichText`、`drawItem`、`drawFluid`、`pushScissor`/`popScissor`、`pushTranslate`/`popTranslate`、`pushScale`/`popScale` 等与平台解耦的绘制原语（在 MC 26.1 中由 `GuiGraphicsCanvas` 桥接至 `GuiGraphicsExtractor`）。

@@ -1,11 +1,11 @@
 package xyz.eaker.etuilib.widget;
 
-import xyz.eaker.etuilib.core.GhostDropTarget;
+import xyz.eaker.etuilib.core.IGhostDropTarget;
 import xyz.eaker.etuilib.core.Rect;
 import xyz.eaker.etuilib.core.UICursor;
-import xyz.eaker.etuilib.core.UIEvent;
-import xyz.eaker.etuilib.render.Drawable;
-import xyz.eaker.etuilib.render.UICanvas;
+import xyz.eaker.etuilib.core.IUIEvent;
+import xyz.eaker.etuilib.render.IDrawable;
+import xyz.eaker.etuilib.render.IUICanvas;
 
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -15,16 +15,16 @@ import java.util.function.Supplier;
 /**
  * Non-consuming ghost fluid filter/sample slot.
  * Extracts a fluid sample from a carried fluid container on left-click, rejects non-fluid items,
- * clears on empty-hand click or right-click, and implements {@link GhostDropTarget} for JIV.
+ * clears on empty-hand click or right-click, and implements {@link IGhostDropTarget} for JIV.
  */
-public class GhostFluidSlot<F> extends AbstractSlotWidget implements GhostDropTarget {
+public class GhostFluidSlot<F> extends AbstractSlotWidget implements IGhostDropTarget {
 
     private final Supplier<F> fluidSupplier;
     private final Consumer<F> onSetFluid;
     private Supplier<Object> carriedStackSupplier;
     private Function<Object, F> fluidExtractor;
     private Predicate<Object> acceptFilter;
-    private Function<F, Drawable> fluidRenderer;
+    private Function<F, IDrawable> fluidRenderer;
 
     public GhostFluidSlot(Supplier<F> fluidSupplier, Consumer<F> onSetFluid) {
         this.fluidSupplier = fluidSupplier;
@@ -50,7 +50,7 @@ public class GhostFluidSlot<F> extends AbstractSlotWidget implements GhostDropTa
         return this;
     }
 
-    public GhostFluidSlot<F> fluidRenderer(Function<F, Drawable> fluidRenderer) {
+    public GhostFluidSlot<F> fluidRenderer(Function<F, IDrawable> fluidRenderer) {
         this.fluidRenderer = fluidRenderer;
         return this;
     }
@@ -108,11 +108,11 @@ public class GhostFluidSlot<F> extends AbstractSlotWidget implements GhostDropTa
     }
 
     @Override
-    protected void onRenderContent(UICanvas canvas, Rect inner) {
+    protected void onRenderContent(IUICanvas canvas, Rect inner) {
         F fluid = fluidSupplier != null ? fluidSupplier.get() : null;
         if (fluid == null) return;
         if (fluidRenderer != null) {
-            Drawable d = fluidRenderer.apply(fluid);
+            IDrawable d = fluidRenderer.apply(fluid);
             if (d != null) {
                 d.draw(canvas, inner);
             }
@@ -122,18 +122,18 @@ public class GhostFluidSlot<F> extends AbstractSlotWidget implements GhostDropTa
     }
 
     @Override
-    public void onEvent(UIEvent event) {
+    public void onEvent(IUIEvent event) {
         if (!isEffectivelyEnabled()) {
-            if (event instanceof UIEvent.MouseDown || event instanceof UIEvent.MouseClick) {
+            if (event instanceof IUIEvent.MouseDown || event instanceof IUIEvent.MouseClick) {
                 event.consume();
             }
             return;
         }
-        if (event instanceof UIEvent.MouseDown down) {
+        if (event instanceof IUIEvent.MouseDown down) {
             down.consume();
             return;
         }
-        if (event instanceof UIEvent.MouseClick click && onSetFluid != null) {
+        if (event instanceof IUIEvent.MouseClick click && onSetFluid != null) {
             if (click.button() == 1 || click.button() == 2) {
                 if (hoveredResource() != null) {
                     if (root != null) root.playClickSound();

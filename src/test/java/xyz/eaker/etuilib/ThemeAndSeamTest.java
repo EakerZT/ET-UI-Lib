@@ -5,10 +5,10 @@ import xyz.eaker.etuilib.core.Rect;
 import xyz.eaker.etuilib.core.State;
 import xyz.eaker.etuilib.core.UIElement;
 import xyz.eaker.etuilib.core.UIRoot;
-import xyz.eaker.etuilib.render.Drawable;
+import xyz.eaker.etuilib.render.IDrawable;
 import xyz.eaker.etuilib.render.TextureSpec;
 import xyz.eaker.etuilib.render.ThemeSlot;
-import xyz.eaker.etuilib.render.UICanvas;
+import xyz.eaker.etuilib.render.IUICanvas;
 import xyz.eaker.etuilib.render.UITheme;
 import xyz.eaker.etuilib.widget.DynamicTabController;
 import xyz.eaker.etuilib.widget.TabEntry;
@@ -24,8 +24,8 @@ class ThemeAndSeamTest {
 
     record DrawCall(String resourceId, int x, int y, int w, int h, int tint) {}
 
-    private static UICanvas recordingCanvas(UITheme theme, List<DrawCall> out) {
-        return new UICanvas() {
+    private static IUICanvas recordingCanvas(UITheme theme, List<DrawCall> out) {
+        return new IUICanvas() {
             @Override public UITheme theme() { return theme; }
             @Override public void fillRect(int x, int y, int width, int height, int argb) {}
             @Override public void drawBorder(int x, int y, int width, int height, int argb) {}
@@ -85,8 +85,8 @@ class ThemeAndSeamTest {
     @Test
     void windowFrameRendersExactInnerCornerPatchesBasedOnFlushAlignment() {
         DynamicTabController tabs = new DynamicTabController(
-                new TabEntry("left_tab", "Left", Drawable.solid(0xFFFF0000), () -> UI.label("L")),
-                new TabEntry("right_tab", "Right", Drawable.solid(0xFF00FF00), () -> UI.label("R"))
+                new TabEntry("left_tab", "Left", IDrawable.solid(0xFFFF0000), () -> UI.label("L")),
+                new TabEntry("right_tab", "Right", IDrawable.solid(0xFF00FF00), () -> UI.label("R"))
         );
 
         UIElement scrollEar = UI.scrollBarEar(State.of(0f), 72);
@@ -178,8 +178,8 @@ class ThemeAndSeamTest {
     @Test
     void windowFrameStandardLeftTabsSupportCustomSizeAndSeamlessInnerCorners() {
         DynamicTabController leftTabs = new DynamicTabController(
-                new TabEntry("mod_a", "Mod A", Drawable.solid(0xFF39C5BB), () -> new UIElement()),
-                new TabEntry("mod_b", "Mod B", Drawable.solid(0xFFE6A23C), () -> new UIElement())
+                new TabEntry("mod_a", "Mod A", IDrawable.solid(0xFF39C5BB), () -> new UIElement()),
+                new TabEntry("mod_b", "Mod B", IDrawable.solid(0xFFE6A23C), () -> new UIElement())
         );
 
         WindowFrame window = UI.window(w -> w

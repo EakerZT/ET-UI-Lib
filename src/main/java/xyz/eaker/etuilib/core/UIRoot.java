@@ -1,6 +1,6 @@
 package xyz.eaker.etuilib.core;
 
-import xyz.eaker.etuilib.render.UICanvas;
+import xyz.eaker.etuilib.render.IUICanvas;
 import xyz.eaker.etuilib.render.UITheme;
 
 import java.util.List;
@@ -38,13 +38,13 @@ public class UIRoot {
     private Runnable clickSoundPlayer;
     private Supplier<String> clipboardGetter = () -> "";
     private java.util.function.Consumer<String> clipboardSetter = s -> {};
-    private final java.util.List<java.util.function.Predicate<UIEvent.KeyDown>> globalKeyListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
-    private final java.util.List<java.util.function.Predicate<UIEvent.KeyUp>> globalKeyUpListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final java.util.List<java.util.function.Predicate<IUIEvent.KeyDown>> globalKeyListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final java.util.List<java.util.function.Predicate<IUIEvent.KeyUp>> globalKeyUpListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
     private record PendingDrag(double originX, double originY, double threshold, Supplier<DragSession> factory) {}
 
     private DragSession activeDrag;
     private PendingDrag pendingDrag;
-    private Supplier<List<GhostDropTarget>> externalDropTargetsSupplier;
+    private Supplier<List<IGhostDropTarget>> externalDropTargetsSupplier;
 
     public UIRoot(UIElement baseContent) {
         this.baseContent = baseContent;
@@ -78,21 +78,21 @@ public class UIRoot {
      * Registers a focus-independent global key listener (e.g. JIV R/U/A/Ctrl+F/Backspace hotkeys).
      * Invoked when the focused element (if any) did not consume the key event.
      */
-    public Runnable addGlobalKeyListener(java.util.function.Predicate<UIEvent.KeyDown> listener) {
+    public Runnable addGlobalKeyListener(java.util.function.Predicate<IUIEvent.KeyDown> listener) {
         globalKeyListeners.add(Objects.requireNonNull(listener));
         return () -> globalKeyListeners.remove(listener);
     }
 
-    public Runnable addGlobalKeyUpListener(java.util.function.Predicate<UIEvent.KeyUp> listener) {
+    public Runnable addGlobalKeyUpListener(java.util.function.Predicate<IUIEvent.KeyUp> listener) {
         globalKeyUpListeners.add(Objects.requireNonNull(listener));
         return () -> globalKeyUpListeners.remove(listener);
     }
 
     /**
-     * Optional supplier for cross-root {@link GhostDropTarget}s (used by {@code ClientOverlayManager}
+     * Optional supplier for cross-root {@link IGhostDropTarget}s (used by {@code ClientOverlayManager}
      * so dragging from JIV can drop onto host container ghost slots).
      */
-    public void setExternalDropTargetsSupplier(Supplier<List<GhostDropTarget>> supplier) {
+    public void setExternalDropTargetsSupplier(Supplier<List<IGhostDropTarget>> supplier) {
         this.externalDropTargetsSupplier = supplier;
     }
 
@@ -103,13 +103,13 @@ public class UIRoot {
         this.activeDrag = Objects.requireNonNull(session);
     }
 
-    public void startDrag(Object payload, xyz.eaker.etuilib.render.Drawable preview) {
+    public void startDrag(Object payload, xyz.eaker.etuilib.render.IDrawable preview) {
         startDrag(DragSession.of(payload, preview));
     }
 
     /**
      * Defers starting a {@link DragSession} until the mouse moves at least 4px from {@code (originX, originY)},
-     * allowing normal {@link UIEvent.MouseClick} to fire if released below threshold (e.g. JIV recipe lookup vs ghost drag).
+     * allowing normal {@link IUIEvent.MouseClick} to fire if released below threshold (e.g. JIV recipe lookup vs ghost drag).
      */
     public void startPendingDrag(double originX, double originY, Supplier<DragSession> sessionFactory) {
         startPendingDrag(originX, originY, 4.0, sessionFactory);
@@ -158,12 +158,12 @@ public class UIRoot {
     }
 
     /**
-     * Collects all currently visible, in-clip {@link GhostDropTarget} widgets on screen
+     * Collects all currently visible, in-clip {@link IGhostDropTarget} widgets on screen
      * (e.g. for JIV ingredient drag-and-drop).
      */
-    public List<GhostDropTarget> ghostDropTargets() {
+    public List<IGhostDropTarget> ghostDropTargets() {
         layoutIfNeeded();
-        List<GhostDropTarget> targets = new java.util.ArrayList<>();
+        List<IGhostDropTarget> targets = new java.util.ArrayList<>();
         collectGhostDropTargets(baseContent, targets);
         for (OverlayEntry entry : overlays.entries(OverlayLayer.POPOVER)) {
             collectGhostDropTargets(entry.content(), targets);
@@ -171,9 +171,9 @@ public class UIRoot {
         return targets;
     }
 
-    private void collectGhostDropTargets(UIElement node, List<GhostDropTarget> out) {
+    private void collectGhostDropTargets(UIElement node, List<IGhostDropTarget> out) {
         if (node == null || !node.isVisible()) return;
-        if (node instanceof GhostDropTarget target && node.isWithinClipBounds()) {
+        if (node instanceof IGhostDropTarget target && node.isWithinClipBounds()) {
             out.add(target);
         }
         for (UIElement child : node.children()) {
@@ -183,12 +183,12 @@ public class UIRoot {
 
     /**
      * Queries the resource displayed by the currently hovered widget (or its nearest
-     * {@link ResourceHoverable} ancestor), for recipe viewers such as JIV on R/U keybinds.
+     * {@link IResourceHoverable} ancestor), for recipe viewers such as JIV on R/U keybinds.
      */
     public Object hoveredResource() {
         UIElement cur = hoveredElement;
         while (cur != null) {
-            if (cur instanceof ResourceHoverable hoverable) {
+            if (cur instanceof IResourceHoverable hoverable) {
                 Object res = hoverable.hoveredResource();
                 if (res != null) return res;
             }
@@ -337,7 +337,7 @@ public class UIRoot {
      * Renders only the base UI tree (suitable for AbstractContainerScreen background pass
      * before vanilla container slots are drawn).
      */
-    public void renderBase(UICanvas canvas) {
+    public void renderBase(IUICanvas canvas) {
         layoutIfNeeded();
         baseContent.render(canvas);
     }
@@ -346,7 +346,7 @@ public class UIRoot {
      * Renders all overlay layers (SIDE_OVERLAY -> POPOVER -> TOOLTIP) plus automatic hover tooltips
      * (suitable for AbstractContainerScreen foreground pass above vanilla container slots).
      */
-    public void renderOverlays(UICanvas canvas) {
+    public void renderOverlays(IUICanvas canvas) {
         layoutIfNeeded();
         overlays.renderAll(canvas, screenWidth, screenHeight);
         renderActiveDrag(canvas);
@@ -356,9 +356,9 @@ public class UIRoot {
         canvas.requestCursor(activeCursor());
     }
 
-    private void renderActiveDrag(UICanvas canvas) {
+    private void renderActiveDrag(IUICanvas canvas) {
         if (activeDrag == null) return;
-        for (GhostDropTarget target : allDropTargets()) {
+        for (IGhostDropTarget target : allDropTargets()) {
             if (target.canAcceptDrop(activeDrag.payload())) {
                 Rect r = target.dropBounds();
                 canvas.fillRect(r.x(), r.y(), r.width(), r.height(), activeDrag.targetHighlightColor());
@@ -374,10 +374,10 @@ public class UIRoot {
         }
     }
 
-    private List<GhostDropTarget> allDropTargets() {
-        List<GhostDropTarget> all = new java.util.ArrayList<>(ghostDropTargets());
+    private List<IGhostDropTarget> allDropTargets() {
+        List<IGhostDropTarget> all = new java.util.ArrayList<>(ghostDropTargets());
         if (externalDropTargetsSupplier != null) {
-            List<GhostDropTarget> ext = externalDropTargetsSupplier.get();
+            List<IGhostDropTarget> ext = externalDropTargetsSupplier.get();
             if (ext != null) {
                 all.addAll(ext);
             }
@@ -388,7 +388,7 @@ public class UIRoot {
     /**
      * Convenience full-pass render (base + overlays + tooltips).
      */
-    public void render(UICanvas canvas) {
+    public void render(IUICanvas canvas) {
         renderBase(canvas);
         renderOverlays(canvas);
     }
@@ -536,7 +536,7 @@ public class UIRoot {
         if (target == null) {
             return false;
         }
-        UIEvent.MouseDown event = new UIEvent.MouseDown(mx, my, button, modifiers, doubleClick, target);
+        IUIEvent.MouseDown event = new IUIEvent.MouseDown(mx, my, button, modifiers, doubleClick, target);
         dispatchBubble(target, event);
         return event.isConsumed();
     }
@@ -565,7 +565,7 @@ public class UIRoot {
         }
         UIElement target = pressedElement != null ? pressedElement : hitTest(mx, my);
         if (target == null) return false;
-        UIEvent.MouseDrag event = new UIEvent.MouseDrag(mx, my, dragX, dragY, button, modifiers, target);
+        IUIEvent.MouseDrag event = new IUIEvent.MouseDrag(mx, my, dragX, dragY, button, modifiers, target);
         dispatchBubble(target, event);
         return event.isConsumed();
     }
@@ -583,7 +583,7 @@ public class UIRoot {
             activeDrag = null;
             pressedElement = null;
             boolean accepted = false;
-            for (GhostDropTarget target : allDropTargets()) {
+            for (IGhostDropTarget target : allDropTargets()) {
                 if (target.dropBounds().contains(mx, my) && target.canAcceptDrop(drag.payload())) {
                     if (target.acceptDrop(drag.payload())) {
                         accepted = true;
@@ -607,12 +607,12 @@ public class UIRoot {
 
         boolean consumed = false;
         if (target != null) {
-            UIEvent.MouseUp upEvent = new UIEvent.MouseUp(mx, my, button, modifiers, target);
+            IUIEvent.MouseUp upEvent = new IUIEvent.MouseUp(mx, my, button, modifiers, target);
             dispatchBubble(target, upEvent);
             consumed = upEvent.isConsumed();
 
             if (prevPressed == target) {
-                UIEvent.MouseClick clickEvent = new UIEvent.MouseClick(mx, my, button, modifiers, wasDoubleClick, target);
+                IUIEvent.MouseClick clickEvent = new IUIEvent.MouseClick(mx, my, button, modifiers, wasDoubleClick, target);
                 dispatchBubble(target, clickEvent);
                 consumed = consumed || clickEvent.isConsumed();
             }
@@ -627,7 +627,7 @@ public class UIRoot {
     public boolean onMouseScroll(double mx, double my, double deltaX, double deltaY, int modifiers) {
         UIElement target = hitTest(mx, my);
         if (target == null) return false;
-        UIEvent.MouseScroll event = new UIEvent.MouseScroll(mx, my, deltaX, deltaY, modifiers, target);
+        IUIEvent.MouseScroll event = new IUIEvent.MouseScroll(mx, my, deltaX, deltaY, modifiers, target);
         dispatchBubble(target, event);
         return event.isConsumed();
     }
@@ -645,7 +645,7 @@ public class UIRoot {
             }
         }
         if (focusedElement != null) {
-            UIEvent.KeyDown event = new UIEvent.KeyDown(keyCode, scanCode, modifiers, focusedElement);
+            IUIEvent.KeyDown event = new IUIEvent.KeyDown(keyCode, scanCode, modifiers, focusedElement);
             dispatchBubble(focusedElement, event);
             if (event.isConsumed()) {
                 return true;
@@ -653,7 +653,7 @@ public class UIRoot {
         }
         // Focus-independent global key listeners (e.g. JIV R/U/A/Ctrl+F/Backspace)
         if (!globalKeyListeners.isEmpty()) {
-            UIEvent.KeyDown globalEvent = new UIEvent.KeyDown(keyCode, scanCode, modifiers, focusedElement);
+            IUIEvent.KeyDown globalEvent = new IUIEvent.KeyDown(keyCode, scanCode, modifiers, focusedElement);
             for (var listener : globalKeyListeners) {
                 if (listener.test(globalEvent) || globalEvent.isConsumed()) {
                     return true;
@@ -665,14 +665,14 @@ public class UIRoot {
 
     public boolean onKeyUp(int keyCode, int scanCode, int modifiers) {
         if (focusedElement != null) {
-            UIEvent.KeyUp event = new UIEvent.KeyUp(keyCode, scanCode, modifiers, focusedElement);
+            IUIEvent.KeyUp event = new IUIEvent.KeyUp(keyCode, scanCode, modifiers, focusedElement);
             dispatchBubble(focusedElement, event);
             if (event.isConsumed()) {
                 return true;
             }
         }
         if (!globalKeyUpListeners.isEmpty()) {
-            UIEvent.KeyUp globalEvent = new UIEvent.KeyUp(keyCode, scanCode, modifiers, focusedElement);
+            IUIEvent.KeyUp globalEvent = new IUIEvent.KeyUp(keyCode, scanCode, modifiers, focusedElement);
             for (var listener : globalKeyUpListeners) {
                 if (listener.test(globalEvent) || globalEvent.isConsumed()) {
                     return true;
@@ -684,7 +684,7 @@ public class UIRoot {
 
     public boolean onCharTyped(char codePoint, int modifiers) {
         if (focusedElement == null) return false;
-        UIEvent.CharTyped event = new UIEvent.CharTyped(codePoint, modifiers, focusedElement);
+        IUIEvent.CharTyped event = new IUIEvent.CharTyped(codePoint, modifiers, focusedElement);
         dispatchBubble(focusedElement, event);
         return event.isConsumed();
     }
@@ -733,7 +733,7 @@ public class UIRoot {
         return List.of();
     }
 
-    private void renderHoveredTooltip(UICanvas canvas) {
+    private void renderHoveredTooltip(IUICanvas canvas) {
         int mx = (int) Math.round(lastMouseX);
         int my = (int) Math.round(lastMouseY);
 
@@ -789,7 +789,7 @@ public class UIRoot {
         }
     }
 
-    private void dispatchBubble(UIElement target, UIEvent event) {
+    private void dispatchBubble(UIElement target, IUIEvent event) {
         UIElement current = target;
         while (current != null && !event.isConsumed()) {
             current.onEvent(event);

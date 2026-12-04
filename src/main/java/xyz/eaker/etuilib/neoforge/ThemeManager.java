@@ -27,7 +27,7 @@ import java.util.Set;
 public final class ThemeManager implements ResourceManagerReloadListener {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ThemeManager.class);
-    public static final Identifier LISTENER_ID = Identifier.fromNamespaceAndPath(ETUILibMod.MOD_ID, "themes");
+    public static final Identifier LISTENER_ID = Identifier.fromNamespaceAndPath(ETUIMod.MOD_ID, "themes");
     public static final ThemeManager INSTANCE = new ThemeManager();
     private static final String FOLDER = "et_themes";
 
@@ -47,7 +47,7 @@ public final class ThemeManager implements ResourceManagerReloadListener {
             Identifier loc = entry.getKey();
             String path = loc.getPath();
             String fileName = path.substring(FOLDER.length() + 1, path.length() - ".json".length());
-            String themeId = loc.getNamespace().equals(ETUILibMod.MOD_ID)
+            String themeId = loc.getNamespace().equals(ETUIMod.MOD_ID)
                     ? fileName
                     : loc.getNamespace() + ":" + fileName;
             try (var reader = new InputStreamReader(entry.getValue().open(), StandardCharsets.UTF_8)) {

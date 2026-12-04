@@ -18,7 +18,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import xyz.eaker.etuilib.core.Rect;
 import xyz.eaker.etuilib.core.UICursor;
 import xyz.eaker.etuilib.render.TextureSpec;
-import xyz.eaker.etuilib.render.UICanvas;
+import xyz.eaker.etuilib.render.IUICanvas;
 import xyz.eaker.etuilib.render.UITheme;
 
 import java.util.ArrayDeque;
@@ -28,10 +28,10 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Thin MC 26.1 GuiGraphicsExtractor adapter implementing UICanvas with native texture,
+ * Thin MC 26.1 GuiGraphicsExtractor adapter implementing IUICanvas with native texture,
  * 9-slice, sprite, and multiplicative ARGB tint support.
  */
-public class GuiGraphicsCanvas implements UICanvas {
+public class GuiGraphicsCanvas implements IUICanvas {
 
     private final GuiGraphicsExtractor graphics;
     private final Font font;

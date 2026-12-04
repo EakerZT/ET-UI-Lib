@@ -12,11 +12,11 @@ import java.util.function.UnaryOperator;
  * Lightweight reactive state holder that supports both explicit {@link #subscribe(Consumer)}
  * listeners and automatic fine-grained dependency collection via {@link Reactive}.
  */
-public class State<T> implements Supplier<T>, Reactive.Dependency {
+public class State<T> implements Supplier<T>, Reactive.IDependency {
 
     private T value;
     private final List<Consumer<T>> listeners = new CopyOnWriteArrayList<>();
-    private final List<Reactive.Observer> observers = new CopyOnWriteArrayList<>();
+    private final List<Reactive.IObserver> observers = new CopyOnWriteArrayList<>();
 
     public State(T initialValue) {
         this.value = initialValue;
@@ -67,14 +67,14 @@ public class State<T> implements Supplier<T>, Reactive.Dependency {
     }
 
     @Override
-    public void addObserver(Reactive.Observer observer) {
+    public void addObserver(Reactive.IObserver observer) {
         if (!observers.contains(observer)) {
             observers.add(observer);
         }
     }
 
     @Override
-    public void removeObserver(Reactive.Observer observer) {
+    public void removeObserver(Reactive.IObserver observer) {
         observers.remove(observer);
     }
 }

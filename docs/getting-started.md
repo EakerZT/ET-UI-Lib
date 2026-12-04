@@ -38,19 +38,143 @@ ordering = "NONE"
 side = "BOTH"
 ```
 
-> `et-uilib` 启动时会自动完成以下注册，**调用方无需手动注册网络包或事件**：
-> - `ETUILibMod`：自动注册 S2C (`SyncValueS2CPayload`) 与 C2S (`SyncActionC2SPayload`) 网络通道。
-> - `ETUILibClientMod`：自动注册资源包主题热重载监听（`ThemeManager`）与全局跨屏 Overlay 宿主（`ClientOverlayManager`）。
+> `et-uilib` 启动时会自动完成以下注册，**调用方无需手动注册网络包、通用菜单或事件**：
+> - `ETUIMod`：自动注册 S2C (`SyncValueS2CPayload`) 与 C2S (`SyncActionC2SPayload`) 网络通道，以及内置通用菜单 `ETDynamicMenu`（`etuilib:dynamic_ui`）。
+> - `ETUIClientMod`：自动注册资源包主题热重载监听（`ThemeManager`）、全局跨屏 Overlay 宿主（`ClientOverlayManager`）以及内置通用界面 `ETDynamicScreen`。
 
 ---
 
-## 2. 示例一：带容器槽位与双端同步的机器界面
+## 2. 示例一：零样板动态容器界面（推荐：`IETUIHolder` / `ETUIFactory`）
+
+如果你不想为每个机器都单独写一套 `XxxMenu`、`XxxScreen` 并手动注册 `MenuType`，可以直接使用内置的 **Holder + Factory** 机制——只需在 `BlockEntity` 上实现 `IETUIHolder`，在一个 `buildUI(ctx)` 方法中声明同步、槽位与组件树（返回 `UI.window(...)` 即可）。
+
+> 该机制与下文手动继承 `ETMenu` / `ETContainerScreen` 的方式**完全并存、互不冲突**，按需选用即可。
+
+### 2.1 在 `BlockEntity` 中直接返回组件树
+
+```java
+package com.example.mod.blockentity;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import xyz.eaker.etuilib.core.Align;
+import xyz.eaker.etuilib.core.UIElement;
+import xyz.eaker.etuilib.neoforge.IETUIHolder;
+import xyz.eaker.etuilib.neoforge.ETSlot;
+import xyz.eaker.etuilib.neoforge.ETUIContext;
+import xyz.eaker.etuilib.neoforge.PosUIData;
+import xyz.eaker.etuilib.sync.SlotGroup;
+import xyz.eaker.etuilib.sync.SyncAction;
+import xyz.eaker.etuilib.sync.ISyncCodec;
+import xyz.eaker.etuilib.sync.SyncValue;
+import xyz.eaker.etuilib.widget.UI;
+
+public class ExampleMachineBlockEntity extends BlockEntity implements IETUIHolder {
+
+    private final SimpleContainer inventory = new SimpleContainer(2);
+    private float progress = 0.5f;
+    private boolean redstoneEnabled = false;
+
+    public ExampleMachineBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+        super(type, pos, state);
+    }
+
+    @Override
+    public UIElement buildUI(ETUIContext<PosUIData> ctx) {
+        // 1. 注册 Shift-click 路由组与命名槽位
+        ctx.registerSlotGroup(new SlotGroup("input", 100, true));
+        ctx.registerSlotGroup(new SlotGroup("output", 50, false));
+        ctx.addNamedSlot("machine_in", new ETSlot(inventory, 0), "input");
+        ctx.addNamedSlot("machine_out", new ETSlot(inventory, 1).filter(s -> false), "output");
+        ctx.addPlayerInventorySlots();
+
+        // 2. 注册双端同步状态与动作
+        var progressSync = ctx.syncValue("progress",
+                SyncValue.readOnly(ISyncCodec.FLOAT, 0f, () -> this.progress));
+        var redstoneSync = ctx.syncValue("redstone",
+                SyncValue.readWrite(ISyncCodec.BOOLEAN, false, () -> this.redstoneEnabled, v -> this.redstoneEnabled = v));
+        var resetAction = ctx.syncAction("reset",
+                SyncAction.of(() -> this.progress = 0f));
+
+        // 3. 返回组件树（仅在打开界面时于双端各执行一次）
+        return UI.window(frame -> {
+            frame.titleTab("示例机器");
+            frame.body(
+                UI.column(col -> col.gap(6).padding(8),
+                    UI.row(row -> row.gap(8).alignCross(Align.CENTER),
+                        UI.slot("machine_in", "input"),
+                        UI.progressBar(progressSync.state()).size(48, 12),
+                        UI.slot("machine_out", "output"),
+                        UI.spacer(1f),
+                        UI.checkbox(redstoneSync.state(), "红石控制")
+                            .onChange(redstoneSync::requestChange)
+                    ),
+                    UI.button("重置").onClick(e -> resetAction.invoke()),
+                    UI.playerInventory()
+                )
+            );
+        });
+    }
+}
+```
+
+### 2.2 在方块交互中打开界面
+
+```java
+@Override
+protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+    // 传入 Player 即可：服务端自动开窗并同步给客户端，客户端安全忽略
+    BlockEntityUIFactory.INSTANCE.open(player, pos);
+    return InteractionResult.SUCCESS;
+}
+```
+
+> **注意**：`buildUI(ctx)` 会在打开界面时于**服务端与客户端各执行一次**，方法体内请避免直接引用 `Minecraft.getInstance()` 等客户端专有类；如需区分端侧请使用 `ctx.isClient()`。
+
+### 2.3 扩展自定义 `ETUIFactory`（如模组专属 `MachineUIFactory`）
+
+如果你的模组有自定义的机器抽象（非直接继承 `BlockEntity`，例如类似 GTM 的 `MetaMachine`），可以继承 `ETUIFactory<D>` 并注册到 `ETUIManager`，继续复用 `et-uilib` 唯一的通用 `ETDynamicMenu` / `ETDynamicScreen`：
+
+```java
+public final class MachineUIFactory extends ETUIFactory<PosUIData> {
+    public static final MachineUIFactory INSTANCE = new MachineUIFactory();
+
+    private MachineUIFactory() {
+        super(Identifier.fromNamespaceAndPath("mymod", "machine"));
+    }
+
+    @Override
+    public void writeData(PosUIData data, RegistryFriendlyByteBuf buf) {
+        buf.writeBlockPos(data.pos());
+    }
+
+    @Override
+    public PosUIData readData(Player player, RegistryFriendlyByteBuf buf) {
+        return new PosUIData(player, buf.readBlockPos());
+    }
+
+    @Override
+    public IETUIBaseHolder<PosUIData> resolveHolder(PosUIData data) {
+        return MyMachineHelper.getMachine(data.level(), data.pos());
+    }
+}
+
+// 在模组初始化时（双端）注册一次即可：
+ETUIManager.registerFactory(MachineUIFactory.INSTANCE);
+```
+
+---
+
+## 3. 示例二：手动继承 `ETMenu` + `ETContainerScreen`（完全控制）
 
 典型机器界面由两部分组成：
 1. **Menu** 继承 `ETMenu`：声明命名槽位（`addNamedSlot` / `addPlayerInventorySlots`）、`SlotGroup` Shift-click 优先级、以及 `SyncValue` / `SyncAction`。
 2. **Screen** 继承 `ETContainerScreen<YourMenu>`：仅需实现 `buildUI()`，用 `UI` 静态 DSL 声明界面树。
 
-### 2.1 定义 Menu（`ExampleMachineMenu.java`）
+### 3.1 定义 Menu（`ExampleMachineMenu.java`）
 
 ```java
 package com.example.mod.menu;
@@ -64,7 +188,7 @@ import xyz.eaker.etuilib.neoforge.ETMenu;
 import xyz.eaker.etuilib.neoforge.ETSlot;
 import xyz.eaker.etuilib.sync.SlotGroup;
 import xyz.eaker.etuilib.sync.SyncAction;
-import xyz.eaker.etuilib.sync.SyncCodec;
+import xyz.eaker.etuilib.sync.ISyncCodec;
 import xyz.eaker.etuilib.sync.SyncValue;
 
 public class ExampleMachineMenu extends ETMenu {
@@ -96,11 +220,11 @@ public class ExampleMachineMenu extends ETMenu {
         // 4. 注册双端同步状态与动作
         this.progress = syncManager.syncValue(
                 "progress",
-                SyncValue.readOnly(SyncCodec.FLOAT, 0f, () -> /* 从 BlockEntity 读取进度 */ 0.5f)
+                SyncValue.readOnly(ISyncCodec.FLOAT, 0f, () -> /* 从 BlockEntity 读取进度 */ 0.5f)
         );
         this.redstoneEnabled = syncManager.syncValue(
                 "redstone",
-                SyncValue.readWrite(SyncCodec.BOOLEAN, false,
+                SyncValue.readWrite(ISyncCodec.BOOLEAN, false,
                         () -> /* serverGetter */ false,
                         val -> { /* serverSetter: 校验并写回 BlockEntity */ })
         );
@@ -117,7 +241,7 @@ public class ExampleMachineMenu extends ETMenu {
 }
 ```
 
-### 2.2 定义 Screen（`ExampleMachineScreen.java`）
+### 3.2 定义 Screen（`ExampleMachineScreen.java`）
 
 ```java
 package com.example.mod.client;
@@ -171,7 +295,7 @@ public class ExampleMachineScreen extends ETContainerScreen<ExampleMachineMenu> 
 
 ---
 
-## 3. 示例二：独立客户端界面（无容器背包）
+## 4. 示例三：独立客户端界面（无容器背包）
 
 配置界面、图鉴、终端设置页等不需要 `AbstractContainerMenu` 的界面直接继承 `ETScreen`：
 
@@ -223,7 +347,7 @@ public class ExampleConfigScreen extends ETScreen {
 
 ---
 
-## 4. 渲染与事件分层机制
+## 5. 渲染与事件分层机制
 
 `ETContainerScreen` 遵循严格的三层渲染顺序（基于 MC 26.1 `GuiGraphicsExtractor`）：
 

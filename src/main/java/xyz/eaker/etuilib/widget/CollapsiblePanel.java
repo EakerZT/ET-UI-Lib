@@ -5,7 +5,7 @@ import xyz.eaker.etuilib.core.State;
 import xyz.eaker.etuilib.core.UIElement;
 import xyz.eaker.etuilib.layout.Column;
 import xyz.eaker.etuilib.layout.Row;
-import xyz.eaker.etuilib.render.Drawable;
+import xyz.eaker.etuilib.render.IDrawable;
 
 /**
  * Collapsible side/settings drawer panel (e.g. machine I/O or redstone settings).
@@ -18,11 +18,11 @@ public class CollapsiblePanel extends Column {
     private final Button toggleButton;
     private final UIElement bodyContainer;
 
-    public CollapsiblePanel(String title, Drawable icon, UIElement body) {
+    public CollapsiblePanel(String title, IDrawable icon, UIElement body) {
         this(title, icon, body, State.of(false));
     }
 
-    public CollapsiblePanel(String title, Drawable icon, UIElement body, State<Boolean> expandedState) {
+    public CollapsiblePanel(String title, IDrawable icon, UIElement body, State<Boolean> expandedState) {
         this.expanded = expandedState != null ? expandedState : State.of(false);
         padding(4);
         gap(4);

@@ -6,9 +6,9 @@ import xyz.eaker.etuilib.core.Size;
 import xyz.eaker.etuilib.core.State;
 import xyz.eaker.etuilib.core.UICursor;
 import xyz.eaker.etuilib.core.UIElement;
-import xyz.eaker.etuilib.core.UIEvent;
+import xyz.eaker.etuilib.core.IUIEvent;
 import xyz.eaker.etuilib.render.ThemeSlot;
-import xyz.eaker.etuilib.render.UICanvas;
+import xyz.eaker.etuilib.render.IUICanvas;
 
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -166,7 +166,7 @@ public class TextField extends UIElement {
     }
 
     @Override
-    protected void onRender(UICanvas canvas) {
+    protected void onRender(IUICanvas canvas) {
         var t = canvas.theme();
         boolean focused = isEffectivelyEnabled() && root != null && root.focusedElement() == this;
         String slotKey = focused ? ThemeSlot.INPUT_FOCUS : ThemeSlot.INPUT;
@@ -228,15 +228,15 @@ public class TextField extends UIElement {
     }
 
     @Override
-    public void onEvent(UIEvent event) {
+    public void onEvent(IUIEvent event) {
         if (!isEffectivelyEnabled()) {
-            if (event instanceof UIEvent.MouseDown || event instanceof UIEvent.KeyDown || event instanceof UIEvent.CharTyped) {
+            if (event instanceof IUIEvent.MouseDown || event instanceof IUIEvent.KeyDown || event instanceof IUIEvent.CharTyped) {
                 event.consume();
             }
             return;
         }
         switch (event) {
-            case UIEvent.MouseDown down -> {
+            case IUIEvent.MouseDown down -> {
                 if (down.button() == 1 && clearOnRightClick) {
                     if (validator.test("")) {
                         textState.set("");
@@ -253,7 +253,7 @@ public class TextField extends UIElement {
                 }
                 down.consume();
             }
-            case UIEvent.MouseDrag drag -> {
+            case IUIEvent.MouseDrag drag -> {
                 if (drag.button() == 0) {
                     cursorPos = resolveCharIndexAtX(drag.mouseX());
                     resetBlink();
@@ -261,13 +261,13 @@ public class TextField extends UIElement {
                     drag.consume();
                 }
             }
-            case UIEvent.CharTyped ch -> {
+            case IUIEvent.CharTyped ch -> {
                 if (ch.codePoint() >= 32 && ch.codePoint() != 127) {
                     insertString(String.valueOf(ch.codePoint()));
                     ch.consume();
                 }
             }
-            case UIEvent.KeyDown key -> {
+            case IUIEvent.KeyDown key -> {
                 if (handleKeyDown(key.keyCode(), key.modifiers())) {
                     key.consume();
                 }

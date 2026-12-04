@@ -3,15 +3,15 @@ package xyz.eaker.etuilib.core;
 /**
  * UI input events dispatched with target, modifier flags (Shift/Ctrl/Alt), and bubbling support.
  */
-public sealed interface UIEvent permits
-        UIEvent.MouseDown,
-        UIEvent.MouseUp,
-        UIEvent.MouseClick,
-        UIEvent.MouseScroll,
-        UIEvent.MouseDrag,
-        UIEvent.KeyDown,
-        UIEvent.KeyUp,
-        UIEvent.CharTyped {
+public sealed interface IUIEvent permits
+        IUIEvent.MouseDown,
+        IUIEvent.MouseUp,
+        IUIEvent.MouseClick,
+        IUIEvent.MouseScroll,
+        IUIEvent.MouseDrag,
+        IUIEvent.KeyDown,
+        IUIEvent.KeyUp,
+        IUIEvent.CharTyped {
 
     int MOD_SHIFT = 1;
     int MOD_CONTROL = 2;
@@ -54,7 +54,7 @@ public sealed interface UIEvent permits
         state().consume();
     }
 
-    record MouseDown(double mouseX, double mouseY, int button, int modifiers, boolean doubleClick, UIElement target, EventState state) implements UIEvent {
+    record MouseDown(double mouseX, double mouseY, int button, int modifiers, boolean doubleClick, UIElement target, EventState state) implements IUIEvent {
         public MouseDown(double mouseX, double mouseY, int button, UIElement target) {
             this(mouseX, mouseY, button, 0, false, target, new EventState());
         }
@@ -68,7 +68,7 @@ public sealed interface UIEvent permits
         }
     }
 
-    record MouseUp(double mouseX, double mouseY, int button, int modifiers, UIElement target, EventState state) implements UIEvent {
+    record MouseUp(double mouseX, double mouseY, int button, int modifiers, UIElement target, EventState state) implements IUIEvent {
         public MouseUp(double mouseX, double mouseY, int button, UIElement target) {
             this(mouseX, mouseY, button, 0, target, new EventState());
         }
@@ -78,7 +78,7 @@ public sealed interface UIEvent permits
         }
     }
 
-    record MouseClick(double mouseX, double mouseY, int button, int modifiers, boolean doubleClick, UIElement target, EventState state) implements UIEvent {
+    record MouseClick(double mouseX, double mouseY, int button, int modifiers, boolean doubleClick, UIElement target, EventState state) implements IUIEvent {
         public MouseClick(double mouseX, double mouseY, int button, UIElement target) {
             this(mouseX, mouseY, button, 0, false, target, new EventState());
         }
@@ -92,7 +92,7 @@ public sealed interface UIEvent permits
         }
     }
 
-    record MouseScroll(double mouseX, double mouseY, double deltaX, double deltaY, int modifiers, UIElement target, EventState state) implements UIEvent {
+    record MouseScroll(double mouseX, double mouseY, double deltaX, double deltaY, int modifiers, UIElement target, EventState state) implements IUIEvent {
         public MouseScroll(double mouseX, double mouseY, double deltaX, double deltaY, UIElement target) {
             this(mouseX, mouseY, deltaX, deltaY, 0, target, new EventState());
         }
@@ -102,7 +102,7 @@ public sealed interface UIEvent permits
         }
     }
 
-    record MouseDrag(double mouseX, double mouseY, double dragX, double dragY, int button, int modifiers, UIElement target, EventState state) implements UIEvent {
+    record MouseDrag(double mouseX, double mouseY, double dragX, double dragY, int button, int modifiers, UIElement target, EventState state) implements IUIEvent {
         public MouseDrag(double mouseX, double mouseY, double dragX, double dragY, int button, UIElement target) {
             this(mouseX, mouseY, dragX, dragY, button, 0, target, new EventState());
         }
@@ -112,19 +112,19 @@ public sealed interface UIEvent permits
         }
     }
 
-    record KeyDown(int keyCode, int scanCode, int modifiers, UIElement target, EventState state) implements UIEvent {
+    record KeyDown(int keyCode, int scanCode, int modifiers, UIElement target, EventState state) implements IUIEvent {
         public KeyDown(int keyCode, int scanCode, int modifiers, UIElement target) {
             this(keyCode, scanCode, modifiers, target, new EventState());
         }
     }
 
-    record KeyUp(int keyCode, int scanCode, int modifiers, UIElement target, EventState state) implements UIEvent {
+    record KeyUp(int keyCode, int scanCode, int modifiers, UIElement target, EventState state) implements IUIEvent {
         public KeyUp(int keyCode, int scanCode, int modifiers, UIElement target) {
             this(keyCode, scanCode, modifiers, target, new EventState());
         }
     }
 
-    record CharTyped(char codePoint, int modifiers, UIElement target, EventState state) implements UIEvent {
+    record CharTyped(char codePoint, int modifiers, UIElement target, EventState state) implements IUIEvent {
         public CharTyped(char codePoint, int modifiers, UIElement target) {
             this(codePoint, modifiers, target, new EventState());
         }

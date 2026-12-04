@@ -5,7 +5,7 @@ import xyz.eaker.etuilib.core.Computed;
 import xyz.eaker.etuilib.core.Reactive;
 import xyz.eaker.etuilib.core.State;
 import xyz.eaker.etuilib.core.UIRoot;
-import xyz.eaker.etuilib.render.Drawable;
+import xyz.eaker.etuilib.render.IDrawable;
 import xyz.eaker.etuilib.widget.DynamicTabController;
 import xyz.eaker.etuilib.widget.Label;
 import xyz.eaker.etuilib.widget.SlotWidget;
@@ -120,8 +120,8 @@ class ReactiveAndDynamicSlotTest {
         });
 
         DynamicTabController tabs = new DynamicTabController(
-                new TabEntry("tab1", "Tab 1", Drawable.solid(0xFF00FF00), () -> label),
-                new TabEntry("tab2", "Tab 2", Drawable.solid(0xFF0000FF), () -> UI.label("Other"))
+                new TabEntry("tab1", "Tab 1", IDrawable.solid(0xFF00FF00), () -> label),
+                new TabEntry("tab2", "Tab 2", IDrawable.solid(0xFF0000FF), () -> UI.label("Other"))
         );
 
         UIRoot root = new UIRoot(UI.column(UI.tabContent(tabs)));

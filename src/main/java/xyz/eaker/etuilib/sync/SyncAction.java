@@ -6,21 +6,21 @@ import java.util.function.Consumer;
 /**
  * Pure C2S semantic action / RPC handler (e.g. "clear crafting grid", "cycle voltage tier").
  */
-public class SyncAction<T> implements SyncHandler {
+public class SyncAction<T> implements ISyncHandler {
 
-    private final SyncCodec<T> codec;
+    private final ISyncCodec<T> codec;
     private final Consumer<T> serverHandler;
     private String boundKey;
     private SyncManager manager;
 
-    public SyncAction(SyncCodec<T> codec, Consumer<T> serverHandler) {
+    public SyncAction(ISyncCodec<T> codec, Consumer<T> serverHandler) {
         this.codec = Objects.requireNonNull(codec);
         this.serverHandler = Objects.requireNonNull(serverHandler);
     }
 
     public static SyncAction<Void> of(Runnable serverHandler) {
         Objects.requireNonNull(serverHandler);
-        return new SyncAction<>(SyncCodec.UNIT, ignored -> serverHandler.run());
+        return new SyncAction<>(ISyncCodec.UNIT, ignored -> serverHandler.run());
     }
 
     void bind(String key, SyncManager manager) {
@@ -40,7 +40,7 @@ public class SyncAction<T> implements SyncHandler {
     }
 
     @Override
-    public void detectAndSendChanges(String key, SyncTransport transport, boolean forceInitial) {
+    public void detectAndSendChanges(String key, ISyncTransport transport, boolean forceInitial) {
         // Actions are C2S only
     }
 

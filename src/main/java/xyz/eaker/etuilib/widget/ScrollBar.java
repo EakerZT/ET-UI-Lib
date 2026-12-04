@@ -4,9 +4,9 @@ import xyz.eaker.etuilib.core.Constraints;
 import xyz.eaker.etuilib.core.Size;
 import xyz.eaker.etuilib.core.State;
 import xyz.eaker.etuilib.core.UIElement;
-import xyz.eaker.etuilib.core.UIEvent;
+import xyz.eaker.etuilib.core.IUIEvent;
 import xyz.eaker.etuilib.layout.ScrollView;
-import xyz.eaker.etuilib.render.UICanvas;
+import xyz.eaker.etuilib.render.IUICanvas;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -128,7 +128,7 @@ public class ScrollBar extends UIElement {
     }
 
     @Override
-    protected void onRender(UICanvas canvas) {
+    protected void onRender(IUICanvas canvas) {
         int tint = effectiveTint();
         // Track
         if (!canvas.drawThemed(xyz.eaker.etuilib.render.ThemeSlot.SCROLLBAR_TRACK, globalRect.x(), globalRect.y(), globalRect.width(), globalRect.height(), tint)) {
@@ -158,24 +158,24 @@ public class ScrollBar extends UIElement {
     }
 
     @Override
-    public void onEvent(UIEvent event) {
+    public void onEvent(IUIEvent event) {
         if (!isEffectivelyEnabled()) {
-            if (event instanceof UIEvent.MouseDown || event instanceof UIEvent.MouseDrag || event instanceof UIEvent.MouseScroll) {
+            if (event instanceof IUIEvent.MouseDown || event instanceof IUIEvent.MouseDrag || event instanceof IUIEvent.MouseScroll) {
                 event.consume();
             }
             return;
         }
-        if (event instanceof UIEvent.MouseDown down) {
+        if (event instanceof IUIEvent.MouseDown down) {
             updateFromMouseY(down.mouseY());
             down.consume();
             return;
         }
-        if (event instanceof UIEvent.MouseDrag drag) {
+        if (event instanceof IUIEvent.MouseDrag drag) {
             updateFromMouseY(drag.mouseY());
             drag.consume();
             return;
         }
-        if (event instanceof UIEvent.MouseScroll scroll) {
+        if (event instanceof IUIEvent.MouseScroll scroll) {
             float next = clamp01(progress.get() - (float) scroll.deltaY() * 0.1f);
             progress.set(next);
             scroll.consume();

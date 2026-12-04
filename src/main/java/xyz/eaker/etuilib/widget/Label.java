@@ -4,7 +4,7 @@ import xyz.eaker.etuilib.core.Constraints;
 import xyz.eaker.etuilib.core.Reactive;
 import xyz.eaker.etuilib.core.Size;
 import xyz.eaker.etuilib.core.UIElement;
-import xyz.eaker.etuilib.render.UICanvas;
+import xyz.eaker.etuilib.render.IUICanvas;
 
 import java.util.List;
 import java.util.Objects;
@@ -195,7 +195,7 @@ public class Label extends UIElement {
     }
 
     @Override
-    protected void onRender(UICanvas canvas) {
+    protected void onRender(IUICanvas canvas) {
         int color = colorSupplier != null ? colorSupplier.getAsInt() : canvas.theme().textPrimary();
         int x = globalRect.x() + padding.left();
         int y = globalRect.y() + padding.top();
@@ -215,7 +215,7 @@ public class Label extends UIElement {
         drawLine(canvas, currentContent(), x, y, color);
     }
 
-    private void drawLine(UICanvas canvas, Object line, int x, int y, int color) {
+    private void drawLine(IUICanvas canvas, Object line, int x, int y, int color) {
         if (line == null) return;
         if (line instanceof String s) {
             canvas.drawText(s, x, y, color, shadow);

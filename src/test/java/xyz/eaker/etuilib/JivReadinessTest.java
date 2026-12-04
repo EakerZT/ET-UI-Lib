@@ -7,10 +7,10 @@ import xyz.eaker.etuilib.core.ObservableList;
 import xyz.eaker.etuilib.core.Rect;
 import xyz.eaker.etuilib.core.State;
 import xyz.eaker.etuilib.core.UIElement;
-import xyz.eaker.etuilib.core.UIEvent;
+import xyz.eaker.etuilib.core.IUIEvent;
 import xyz.eaker.etuilib.core.UIRoot;
 import xyz.eaker.etuilib.layout.AbsoluteLayout;
-import xyz.eaker.etuilib.render.Drawable;
+import xyz.eaker.etuilib.render.IDrawable;
 import xyz.eaker.etuilib.widget.Button;
 import xyz.eaker.etuilib.widget.DynamicTabController;
 import xyz.eaker.etuilib.widget.Label;
@@ -59,8 +59,8 @@ class JivReadinessTest {
     @Test
     void windowFrameSupportsTabSizeGapAlignmentAndTopAttachment() {
         DynamicTabController tabs = new DynamicTabController(
-                new TabEntry("craft", "Crafting", Drawable.solid(0xFFFFFFFF), () -> new Label("Craft")),
-                new TabEntry("smelt", "Smelting", Drawable.solid(0xFFFFAA00), () -> new Label("Smelt"))
+                new TabEntry("craft", "Crafting", IDrawable.solid(0xFFFFFFFF), () -> new Label("Craft")),
+                new TabEntry("smelt", "Smelting", IDrawable.solid(0xFFFFAA00), () -> new Label("Smelt"))
         );
         UIElement topBar = new UIElement().size(40, 16);
 
@@ -247,16 +247,16 @@ class JivReadinessTest {
 
     @Test
     void buttonIconCenteringAndPendingDragThresholdWork() {
-        Button iconBtn = UI.iconButton(Drawable.solid(0xFFFFFFFF)).iconSize(10, 10);
+        Button iconBtn = UI.iconButton(IDrawable.solid(0xFFFFFFFF)).iconSize(10, 10);
         iconBtn.size(16, 16);
 
         AtomicInteger clickCount = new AtomicInteger();
         UIElement draggableSlot = new UIElement() {
             @Override
-            public void onEvent(UIEvent event) {
-                if (event instanceof UIEvent.MouseDown down && down.button() == 0 && root != null) {
+            public void onEvent(IUIEvent event) {
+                if (event instanceof IUIEvent.MouseDown down && down.button() == 0 && root != null) {
                     root.startPendingDrag(down.mouseX(), down.mouseY(), 4.0,
-                            () -> DragSession.of("iron_ingot", Drawable.solid(0xFFFFFFFF)));
+                            () -> DragSession.of("iron_ingot", IDrawable.solid(0xFFFFFFFF)));
                     down.consume();
                     return;
                 }

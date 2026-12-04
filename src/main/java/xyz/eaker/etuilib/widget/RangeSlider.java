@@ -5,9 +5,9 @@ import xyz.eaker.etuilib.core.Size;
 import xyz.eaker.etuilib.core.State;
 import xyz.eaker.etuilib.core.UICursor;
 import xyz.eaker.etuilib.core.UIElement;
-import xyz.eaker.etuilib.core.UIEvent;
+import xyz.eaker.etuilib.core.IUIEvent;
 import xyz.eaker.etuilib.render.ThemeSlot;
-import xyz.eaker.etuilib.render.UICanvas;
+import xyz.eaker.etuilib.render.IUICanvas;
 
 import java.util.Objects;
 import java.util.function.BiConsumer;
@@ -190,7 +190,7 @@ public class RangeSlider extends UIElement {
     }
 
     @Override
-    protected void onRender(UICanvas canvas) {
+    protected void onRender(IUICanvas canvas) {
         var t = canvas.theme();
         boolean active = isEffectivelyEnabled();
         boolean hovered = active && (activeHandle != ActiveHandle.NONE || (root != null && root.hoveredElement() == this));
@@ -238,7 +238,7 @@ public class RangeSlider extends UIElement {
         }
     }
 
-    private void drawHandle(UICanvas canvas, int x, boolean active, boolean highlight, int tint) {
+    private void drawHandle(IUICanvas canvas, int x, boolean active, boolean highlight, int tint) {
         var t = canvas.theme();
         String slot = !active
                 ? ThemeSlot.ICON_BUTTON_DISABLED
@@ -250,15 +250,15 @@ public class RangeSlider extends UIElement {
     }
 
     @Override
-    public void onEvent(UIEvent event) {
+    public void onEvent(IUIEvent event) {
         if (!isEffectivelyEnabled()) {
-            if (event instanceof UIEvent.MouseDown || event instanceof UIEvent.MouseDrag) {
+            if (event instanceof IUIEvent.MouseDown || event instanceof IUIEvent.MouseDrag) {
                 event.consume();
             }
             return;
         }
         switch (event) {
-            case UIEvent.MouseDown down -> {
+            case IUIEvent.MouseDown down -> {
                 if (down.button() == 0) {
                     float lo = lowValue();
                     float hi = highValue();
@@ -277,7 +277,7 @@ public class RangeSlider extends UIElement {
                     down.consume();
                 }
             }
-            case UIEvent.MouseDrag drag -> {
+            case IUIEvent.MouseDrag drag -> {
                 if (activeHandle != ActiveHandle.NONE) {
                     float v = valueFromMouseX(drag.mouseX());
                     if (activeHandle == ActiveHandle.LOW) {
@@ -288,7 +288,7 @@ public class RangeSlider extends UIElement {
                     drag.consume();
                 }
             }
-            case UIEvent.MouseUp up -> {
+            case IUIEvent.MouseUp up -> {
                 if (activeHandle != ActiveHandle.NONE) {
                     activeHandle = ActiveHandle.NONE;
                     up.consume();

@@ -34,7 +34,7 @@
 ### 1.3 外观、光标与 Tooltip
 | 方法 | 说明 |
 | :--- | :--- |
-| `.background(Drawable)` | 背景绘制器（见 `Drawable.solid` / `standardPanel` / `slot` / `texture` / `themed` / `bordered`） |
+| `.background(IDrawable)` | 背景绘制器（见 `IDrawable.solid` / `standardPanel` / `slot` / `texture` / `themed` / `bordered`） |
 | `.tint(int argb)` | ARGB 乘法染色（可被子树通过 `effectiveTint()` 继承） |
 | `.cursor(UICursor)` | 悬停光标样式 |
 | `.tooltip(String)` / `.tooltip(String...)` / `.tooltip(Supplier<List<String>>)` | 纯文本悬停提示 |
@@ -44,15 +44,15 @@
 ### 1.4 事件回调与生命周期
 | 方法 | 说明 |
 | :--- | :--- |
-| `.onClick(Consumer<UIEvent.MouseClick>)` | 点击事件（按下并释放在同一元素） |
-| `.onDrag(Consumer<UIEvent.MouseDrag>)` | 拖拽事件 |
-| `.onScroll(Consumer<UIEvent.MouseScroll>)` | 滚轮事件 |
-| `.onKeyDown(Consumer<UIEvent.KeyDown>)` / `.onKeyUp(...)` / `.onCharTyped(...)` | 键盘事件 |
+| `.onClick(Consumer<IUIEvent.MouseClick>)` | 点击事件（按下并释放在同一元素） |
+| `.onDrag(Consumer<IUIEvent.MouseDrag>)` | 拖拽事件 |
+| `.onScroll(Consumer<IUIEvent.MouseScroll>)` | 滚轮事件 |
+| `.onKeyDown(Consumer<IUIEvent.KeyDown>)` / `.onKeyUp(...)` / `.onCharTyped(...)` | 键盘事件 |
 | `.onTick(Runnable)` | 每游戏 tick 回调（由 `UIRoot.tick()` 驱动） |
 | `.bindEffect(Runnable effectBody)` | 注册与节点挂载周期绑定的响应式副作用（卸载时自动 `dispose()`） |
 | `.bindLifecycle(Supplier<Runnable> bindingFactory)` | 挂载时调用工厂获取清理回调，卸载时自动执行清理（防止订阅泄漏） |
 
-> **事件冒泡**：`UIEvent` 默认从命中目标向父节点冒泡，调用 `event.consume()` 停止传播。
+> **事件冒泡**：`IUIEvent` 默认从命中目标向父节点冒泡，调用 `event.consume()` 停止传播。
 
 ---
 

@@ -5,8 +5,8 @@ import xyz.eaker.etuilib.core.Rect;
 import xyz.eaker.etuilib.core.Size;
 import xyz.eaker.etuilib.core.State;
 import xyz.eaker.etuilib.core.UIElement;
-import xyz.eaker.etuilib.render.Drawable;
-import xyz.eaker.etuilib.render.UICanvas;
+import xyz.eaker.etuilib.render.IDrawable;
+import xyz.eaker.etuilib.render.IUICanvas;
 
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -28,7 +28,7 @@ public class ProgressBar extends UIElement {
     private Integer fillColor;
     private Integer trackColor;
     private Integer borderColor;
-    private Drawable fillDrawable;
+    private IDrawable fillDrawable;
 
     public ProgressBar(State<Float> progressState) {
         this(Objects.requireNonNull(progressState)::get);
@@ -55,7 +55,7 @@ public class ProgressBar extends UIElement {
         return this;
     }
 
-    public ProgressBar fillDrawable(Drawable fillDrawable) {
+    public ProgressBar fillDrawable(IDrawable fillDrawable) {
         this.fillDrawable = fillDrawable;
         return this;
     }
@@ -74,7 +74,7 @@ public class ProgressBar extends UIElement {
     }
 
     @Override
-    protected void onRender(UICanvas canvas) {
+    protected void onRender(IUICanvas canvas) {
         var t = canvas.theme();
         int tc = trackColor != null ? trackColor : t.progressTrack();
         int bc = borderColor != null ? borderColor : t.panelBorder();

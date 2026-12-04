@@ -1,13 +1,13 @@
 package xyz.eaker.etuilib;
 
 import org.junit.jupiter.api.Test;
-import xyz.eaker.etuilib.core.GhostDropTarget;
+import xyz.eaker.etuilib.core.IGhostDropTarget;
 import xyz.eaker.etuilib.core.ObservableList;
 import xyz.eaker.etuilib.core.Rect;
 import xyz.eaker.etuilib.core.State;
 import xyz.eaker.etuilib.core.UIElement;
 import xyz.eaker.etuilib.core.UIRoot;
-import xyz.eaker.etuilib.render.UICanvas;
+import xyz.eaker.etuilib.render.IUICanvas;
 import xyz.eaker.etuilib.widget.AbstractSlotWidget;
 import xyz.eaker.etuilib.widget.FluidSlotWidget;
 import xyz.eaker.etuilib.widget.GhostFluidSlot;
@@ -26,8 +26,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class WidgetsBatch2Test {
 
-    private static UICanvas noopCanvas() {
-        return new UICanvas() {
+    private static IUICanvas noopCanvas() {
+        return new IUICanvas() {
             @Override public void fillRect(int x, int y, int width, int height, int argb) {}
             @Override public void drawBorder(int x, int y, int width, int height, int argb) {}
             @Override public void drawText(String text, int x, int y, int argb, boolean shadow) {}
@@ -55,7 +55,7 @@ class WidgetsBatch2Test {
         root.resize(200, 100);
         root.layoutIfNeeded();
 
-        UICanvas canvas = noopCanvas();
+        IUICanvas canvas = noopCanvas();
         // Empty slot draws both hint overlay and foreground overlay
         root.renderBase(canvas);
         assertEquals(1, hintDraws.get());
@@ -128,7 +128,7 @@ class WidgetsBatch2Test {
         root.layoutIfNeeded();
 
         // Both ghost slots appear in UIRoot.ghostDropTargets()
-        List<GhostDropTarget> targets = root.ghostDropTargets();
+        List<IGhostDropTarget> targets = root.ghostDropTargets();
         assertEquals(2, targets.size());
 
         // Left click ghost item slot with carried item -> sets sample

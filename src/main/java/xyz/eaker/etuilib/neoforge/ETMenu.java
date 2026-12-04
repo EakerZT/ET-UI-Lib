@@ -10,7 +10,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import xyz.eaker.etuilib.sync.SlotGroup;
 import xyz.eaker.etuilib.sync.SyncManager;
-import xyz.eaker.etuilib.sync.SyncTransport;
+import xyz.eaker.etuilib.sync.ISyncTransport;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -38,7 +38,7 @@ public abstract class ETMenu extends AbstractContainerMenu {
         super(menuType, containerId);
         this.player = player;
         boolean isClient = player.level().isClientSide();
-        this.syncManager = new SyncManager(isClient, new SyncTransport() {
+        this.syncManager = new SyncManager(isClient, new ISyncTransport() {
             @Override
             public void sendToClient(String key, byte[] payload) {
                 if (player instanceof ServerPlayer serverPlayer) {

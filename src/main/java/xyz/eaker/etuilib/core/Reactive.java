@@ -24,41 +24,41 @@ public final class Reactive {
     /**
      * Internal contract for reactive sources ({@link State}, {@link ObservableList}, {@link Computed}).
      */
-    public interface Dependency {
-        void addObserver(Observer observer);
-        void removeObserver(Observer observer);
+    public interface IDependency {
+        void addObserver(IObserver observer);
+        void removeObserver(IObserver observer);
     }
 
     /**
      * Internal contract for reactive subscribers ({@link Effect}, {@link Computed}).
      */
-    public interface Observer {
+    public interface IObserver {
         void onDependencyChanged();
-        void recordDependency(Dependency dependency);
+        void recordDependency(IDependency dependency);
     }
 
     /**
      * Sentinel observer pushed by {@link #untracked(Supplier)} to suspend dependency collection.
      */
-    private static final Observer UNTRACKED_SENTINEL = new Observer() {
+    private static final IObserver UNTRACKED_SENTINEL = new IObserver() {
         @Override
         public void onDependencyChanged() {}
 
         @Override
-        public void recordDependency(Dependency dependency) {}
+        public void recordDependency(IDependency dependency) {}
     };
 
-    private static final ThreadLocal<Deque<Observer>> TRACKING_STACK = ThreadLocal.withInitial(ArrayDeque::new);
+    private static final ThreadLocal<Deque<IObserver>> TRACKING_STACK = ThreadLocal.withInitial(ArrayDeque::new);
     private static final ThreadLocal<Integer> BATCH_DEPTH = ThreadLocal.withInitial(() -> 0);
-    private static final ThreadLocal<Set<Observer>> PENDING_OBSERVERS = ThreadLocal.withInitial(LinkedHashSet::new);
+    private static final ThreadLocal<Set<IObserver>> PENDING_OBSERVERS = ThreadLocal.withInitial(LinkedHashSet::new);
 
     /**
      * Called by reactive sources inside their getter methods.
      */
-    public static void track(Dependency dependency) {
-        Deque<Observer> stack = TRACKING_STACK.get();
+    public static void track(IDependency dependency) {
+        Deque<IObserver> stack = TRACKING_STACK.get();
         if (stack.isEmpty()) return;
-        Observer current = stack.peek();
+        IObserver current = stack.peek();
         if (current == null || current == UNTRACKED_SENTINEL) return;
         dependency.addObserver(current);
         current.recordDependency(dependency);
@@ -67,19 +67,19 @@ public final class Reactive {
     /**
      * Notifies a snapshot of observers, deferring and deduplicating execution if inside {@link #batch(Runnable)}.
      */
-    public static void notifyObservers(Iterable<Observer> observers) {
+    public static void notifyObservers(Iterable<IObserver> observers) {
         if (BATCH_DEPTH.get() > 0) {
-            Set<Observer> pending = PENDING_OBSERVERS.get();
-            for (Observer obs : observers) {
+            Set<IObserver> pending = PENDING_OBSERVERS.get();
+            for (IObserver obs : observers) {
                 pending.add(obs);
             }
             return;
         }
-        List<Observer> snapshot = new ArrayList<>();
-        for (Observer obs : observers) {
+        List<IObserver> snapshot = new ArrayList<>();
+        for (IObserver obs : observers) {
             snapshot.add(obs);
         }
-        for (Observer obs : snapshot) {
+        for (IObserver obs : snapshot) {
             obs.onDependencyChanged();
         }
     }
@@ -103,16 +103,16 @@ public final class Reactive {
     }
 
     private static void flushPending() {
-        Set<Observer> pending = PENDING_OBSERVERS.get();
+        Set<IObserver> pending = PENDING_OBSERVERS.get();
         int guard = 0;
         while (!pending.isEmpty()) {
             if (++guard > 100) {
                 pending.clear();
                 throw new IllegalStateException("Detected infinite reactive update cycle inside batch()");
             }
-            List<Observer> wave = new ArrayList<>(pending);
+            List<IObserver> wave = new ArrayList<>(pending);
             pending.clear();
-            for (Observer obs : wave) {
+            for (IObserver obs : wave) {
                 obs.onDependencyChanged();
             }
         }
@@ -122,7 +122,7 @@ public final class Reactive {
      * Executes {@code supplier} without tracking any reactive reads into the enclosing observer.
      */
     public static <T> T untracked(Supplier<T> supplier) {
-        Deque<Observer> stack = TRACKING_STACK.get();
+        Deque<IObserver> stack = TRACKING_STACK.get();
         stack.push(UNTRACKED_SENTINEL);
         try {
             return supplier.get();
@@ -135,7 +135,7 @@ public final class Reactive {
      * Executes {@code runnable} without tracking any reactive reads into the enclosing observer.
      */
     public static void untracked(Runnable runnable) {
-        Deque<Observer> stack = TRACKING_STACK.get();
+        Deque<IObserver> stack = TRACKING_STACK.get();
         stack.push(UNTRACKED_SENTINEL);
         try {
             runnable.run();
@@ -159,7 +159,7 @@ public final class Reactive {
         return new Computed<>(computer);
     }
 
-    static void pushObserver(Observer observer) {
+    static void pushObserver(IObserver observer) {
         TRACKING_STACK.get().push(observer);
     }
 
@@ -171,10 +171,10 @@ public final class Reactive {
      * Managed reactive side-effect handle. Call {@link #dispose()} (or {@link #run()} as a
      * disposable Runnable) to unsubscribe from all tracked dependencies.
      */
-    public static final class Effect implements Observer, AutoCloseable {
+    public static final class Effect implements IObserver, AutoCloseable {
 
         private final Runnable body;
-        private final Set<Dependency> dependencies = new LinkedHashSet<>();
+        private final Set<IDependency> dependencies = new LinkedHashSet<>();
         private boolean disposed = false;
         private boolean running = false;
 
@@ -206,7 +206,7 @@ public final class Reactive {
         }
 
         @Override
-        public void recordDependency(Dependency dependency) {
+        public void recordDependency(IDependency dependency) {
             if (!disposed) {
                 dependencies.add(dependency);
             }
@@ -227,7 +227,7 @@ public final class Reactive {
 
         private void cleanupDependencies() {
             if (dependencies.isEmpty()) return;
-            for (Dependency dep : dependencies) {
+            for (IDependency dep : dependencies) {
                 dep.removeObserver(this);
             }
             dependencies.clear();

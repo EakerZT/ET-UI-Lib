@@ -14,7 +14,7 @@
 ```java
 SyncValue<Float> progress = syncManager.syncValue(
     "progress",
-    SyncValue.readOnly(SyncCodec.FLOAT, 0f, () -> blockEntity.getProgress())
+    SyncValue.readOnly(ISyncCodec.FLOAT, 0f, () -> blockEntity.getProgress())
 );
 ```
 
@@ -23,7 +23,7 @@ SyncValue<Float> progress = syncManager.syncValue(
 SyncValue<Boolean> autoOutput = syncManager.syncValue(
     "auto_output",
     SyncValue.readWrite(
-        SyncCodec.BOOLEAN,
+        ISyncCodec.BOOLEAN,
         false,
         blockEntity::isAutoOutput,
         val -> blockEntity.setAutoOutput(val) // 服务端校验并应用
@@ -51,22 +51,22 @@ clearGrid.invoke();
 // 带参动作
 SyncAction<Integer> setTier = syncManager.syncAction(
     "set_tier",
-    new SyncAction<>(SyncCodec.INT, tier -> blockEntity.setVoltageTier(tier))
+    new SyncAction<>(ISyncCodec.INT, tier -> blockEntity.setVoltageTier(tier))
 );
 // 客户端触发：
 setTier.invoke(3);
 ```
 
-### 1.3 内置与自定义 `SyncCodec<T>`
+### 1.3 内置与自定义 `ISyncCodec<T>`
 
-`xyz.eaker.etuilib.sync.SyncCodec` 内置以下编解码器：
-- `SyncCodec.INT`、`SyncCodec.LONG`、`SyncCodec.FLOAT`、`SyncCodec.DOUBLE`
-- `SyncCodec.BOOLEAN`、`SyncCodec.STRING`、`SyncCodec.STRING_LIST`、`SyncCodec.UNIT`（`Void`）
-- `SyncCodec.enumCodec(MyEnum.class)`
+`xyz.eaker.etuilib.sync.ISyncCodec` 内置以下编解码器：
+- `ISyncCodec.INT`、`ISyncCodec.LONG`、`ISyncCodec.FLOAT`、`ISyncCodec.DOUBLE`
+- `ISyncCodec.BOOLEAN`、`ISyncCodec.STRING`、`ISyncCodec.STRING_LIST`、`ISyncCodec.UNIT`（`Void`）
+- `ISyncCodec.enumCodec(MyEnum.class)`
 
 自定义编解码器只需实现 `encode(DataOutputStream, T)` 与 `decode(DataInputStream)`：
 ```java
-public static final SyncCodec<MyRecord> MY_CODEC = new SyncCodec<>() {
+public static final ISyncCodec<MyRecord> MY_CODEC = new ISyncCodec<>() {
     @Override
     public void encode(DataOutputStream out, MyRecord v) throws IOException {
         out.writeInt(v.id());
@@ -87,7 +87,7 @@ public static final SyncCodec<MyRecord> MY_CODEC = new SyncCodec<>() {
 // 注册到 "tab:<tabId>/<key>"
 SyncValue<Integer> hatchVoltage = syncManager.syncTabValue(
     "energy_hatch_1", "voltage",
-    SyncValue.readOnly(SyncCodec.INT, 0, hatch::getVoltage)
+    SyncValue.readOnly(ISyncCodec.INT, 0, hatch::getVoltage)
 );
 SyncAction<Void> toggleHatch = syncManager.syncTabAction(
     "energy_hatch_1", "toggle",

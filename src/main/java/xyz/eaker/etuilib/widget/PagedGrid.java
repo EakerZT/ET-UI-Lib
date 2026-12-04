@@ -6,7 +6,7 @@ import xyz.eaker.etuilib.core.Rect;
 import xyz.eaker.etuilib.core.Size;
 import xyz.eaker.etuilib.core.State;
 import xyz.eaker.etuilib.core.UIElement;
-import xyz.eaker.etuilib.core.UIEvent;
+import xyz.eaker.etuilib.core.IUIEvent;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -265,8 +265,8 @@ public class PagedGrid<T> extends UIElement {
     }
 
     @Override
-    public void onEvent(UIEvent event) {
-        if (event instanceof UIEvent.MouseScroll scroll && wheelPaging && totalPages.peek() > 1) {
+    public void onEvent(IUIEvent event) {
+        if (event instanceof IUIEvent.MouseScroll scroll && wheelPaging && totalPages.peek() > 1) {
             if (scroll.deltaY() > 0) {
                 prevPage();
             } else if (scroll.deltaY() < 0) {

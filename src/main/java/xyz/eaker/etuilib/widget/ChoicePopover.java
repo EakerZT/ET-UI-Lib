@@ -5,7 +5,7 @@ import xyz.eaker.etuilib.core.PopoverPlacement;
 import xyz.eaker.etuilib.core.UIElement;
 import xyz.eaker.etuilib.core.UIRoot;
 import xyz.eaker.etuilib.layout.Grid;
-import xyz.eaker.etuilib.render.Drawable;
+import xyz.eaker.etuilib.render.IDrawable;
 
 import java.util.List;
 import java.util.Objects;
@@ -19,8 +19,8 @@ import java.util.function.Supplier;
  */
 public class ChoicePopover<T> extends Grid {
 
-    public record Option<T>(T value, String label, Drawable icon, String tooltip) {
-        public static <T> Option<T> ofIcon(T value, Drawable icon, String tooltip) {
+    public record Option<T>(T value, String label, IDrawable icon, String tooltip) {
+        public static <T> Option<T> ofIcon(T value, IDrawable icon, String tooltip) {
             return new Option<>(value, null, icon, tooltip);
         }
 

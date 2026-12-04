@@ -3,7 +3,7 @@ package xyz.eaker.etuilib.sync;
 /**
  * Network transport bridge between SyncManager and NeoForge 26.x CustomPacketPayload.
  */
-public interface SyncTransport {
+public interface ISyncTransport {
 
     /** Server -> Client state delta packet. */
     void sendToClient(String key, byte[] payload);

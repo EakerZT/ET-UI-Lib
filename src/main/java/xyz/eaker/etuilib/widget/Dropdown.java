@@ -8,12 +8,12 @@ import xyz.eaker.etuilib.core.Size;
 import xyz.eaker.etuilib.core.State;
 import xyz.eaker.etuilib.core.UICursor;
 import xyz.eaker.etuilib.core.UIElement;
-import xyz.eaker.etuilib.core.UIEvent;
+import xyz.eaker.etuilib.core.IUIEvent;
 import xyz.eaker.etuilib.layout.Column;
 import xyz.eaker.etuilib.layout.ScrollView;
-import xyz.eaker.etuilib.render.Drawable;
+import xyz.eaker.etuilib.render.IDrawable;
 import xyz.eaker.etuilib.render.ThemeSlot;
-import xyz.eaker.etuilib.render.UICanvas;
+import xyz.eaker.etuilib.render.IUICanvas;
 
 import java.util.List;
 import java.util.Objects;
@@ -130,7 +130,7 @@ public class Dropdown<T> extends UIElement {
 
         UIElement container = new UIElement()
                 .padding(2)
-                .background(Drawable.standardPanel());
+                .background(IDrawable.standardPanel());
         container.addChild(popupBody);
 
         this.activePopup = root.openPopover(
@@ -162,7 +162,7 @@ public class Dropdown<T> extends UIElement {
     }
 
     @Override
-    protected void onRender(UICanvas canvas) {
+    protected void onRender(IUICanvas canvas) {
         var t = canvas.theme();
         boolean active = isEffectivelyEnabled();
         boolean hovered = active && (isOpen() || (root != null && root.hoveredElement() == this));
@@ -202,18 +202,18 @@ public class Dropdown<T> extends UIElement {
     }
 
     @Override
-    public void onEvent(UIEvent event) {
+    public void onEvent(IUIEvent event) {
         if (!isEffectivelyEnabled()) {
-            if (event instanceof UIEvent.MouseDown || event instanceof UIEvent.MouseClick) {
+            if (event instanceof IUIEvent.MouseDown || event instanceof IUIEvent.MouseClick) {
                 event.consume();
             }
             return;
         }
-        if (event instanceof UIEvent.MouseDown down && down.button() == 0) {
+        if (event instanceof IUIEvent.MouseDown down && down.button() == 0) {
             down.consume();
             return;
         }
-        if (event instanceof UIEvent.MouseClick click && click.button() == 0) {
+        if (event instanceof IUIEvent.MouseClick click && click.button() == 0) {
             if (root != null) root.playClickSound();
             open();
             click.consume();
@@ -240,7 +240,7 @@ public class Dropdown<T> extends UIElement {
         }
 
         @Override
-        protected void onRender(UICanvas canvas) {
+        protected void onRender(IUICanvas canvas) {
             var t = canvas.theme();
             boolean hovered = root != null && root.hoveredElement() == this;
             if (hovered) {
@@ -260,12 +260,12 @@ public class Dropdown<T> extends UIElement {
         }
 
         @Override
-        public void onEvent(UIEvent event) {
-            if (event instanceof UIEvent.MouseDown down && down.button() == 0) {
+        public void onEvent(IUIEvent event) {
+            if (event instanceof IUIEvent.MouseDown down && down.button() == 0) {
                 down.consume();
                 return;
             }
-            if (event instanceof UIEvent.MouseClick click && click.button() == 0) {
+            if (event instanceof IUIEvent.MouseClick click && click.button() == 0) {
                 if (root != null) root.playClickSound();
                 onPick.run();
                 click.consume();

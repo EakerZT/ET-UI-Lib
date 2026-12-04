@@ -12,7 +12,7 @@ import java.util.Objects;
  *
  * <p>Each theme maps {@link ThemeSlot} keys (or custom mod keys) to optional {@link TextureSpec}
  * definitions and multiplicative ARGB tint colors. When a slot has no texture configured,
- * {@link UICanvas} seamlessly falls back to procedural 3D bevel rendering using the semantic palette.
+ * {@link IUICanvas} seamlessly falls back to procedural 3D bevel rendering using the semantic palette.
  */
 public final class UITheme {
 

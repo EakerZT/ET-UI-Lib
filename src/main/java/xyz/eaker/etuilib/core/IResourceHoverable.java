@@ -5,7 +5,7 @@ package xyz.eaker.etuilib.core;
  * virtual storage slots, multiblock output icons) so recipe viewers like JIV can query
  * the hovered resource uniformly on R/U keybinds.
  */
-public interface ResourceHoverable {
+public interface IResourceHoverable {
 
     /**
      * Returns the currently displayed resource object (e.g. ItemStack, FluidStack, or custom key),

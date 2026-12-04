@@ -1,7 +1,7 @@
 package xyz.eaker.etuilib.widget;
 
 import xyz.eaker.etuilib.core.UIElement;
-import xyz.eaker.etuilib.render.Drawable;
+import xyz.eaker.etuilib.render.IDrawable;
 
 import java.util.List;
 import java.util.Objects;
@@ -16,11 +16,11 @@ public final class TabEntry {
     private final String tooltip;
     private final Object richTooltip;
     private final List<?> richTooltipLines;
-    private final Drawable icon;
+    private final IDrawable icon;
     private final Supplier<UIElement> contentFactory;
     private UIElement cachedContent;
 
-    public TabEntry(String id, String tooltip, Drawable icon, Supplier<UIElement> contentFactory) {
+    public TabEntry(String id, String tooltip, IDrawable icon, Supplier<UIElement> contentFactory) {
         this(id, tooltip, null, null, icon, contentFactory);
     }
 
@@ -29,7 +29,7 @@ public final class TabEntry {
             String tooltip,
             Object richTooltip,
             List<?> richTooltipLines,
-            Drawable icon,
+            IDrawable icon,
             Supplier<UIElement> contentFactory
     ) {
         this.id = Objects.requireNonNull(id, "Tab id must not be null");
@@ -43,14 +43,14 @@ public final class TabEntry {
     /**
      * Creates a tab with a platform rich tooltip object (e.g. MC {@code Component}).
      */
-    public static TabEntry ofRich(String id, Object richTooltip, Drawable icon, Supplier<UIElement> contentFactory) {
+    public static TabEntry ofRich(String id, Object richTooltip, IDrawable icon, Supplier<UIElement> contentFactory) {
         return new TabEntry(id, richTooltip != null ? richTooltip.toString() : null, richTooltip, null, icon, contentFactory);
     }
 
     /**
      * Creates a tab with multiple platform rich tooltip lines (e.g. {@code List<Component>}).
      */
-    public static TabEntry ofRichLines(String id, List<?> richTooltipLines, Drawable icon, Supplier<UIElement> contentFactory) {
+    public static TabEntry ofRichLines(String id, List<?> richTooltipLines, IDrawable icon, Supplier<UIElement> contentFactory) {
         List<?> copy = richTooltipLines == null ? List.of() : List.copyOf(richTooltipLines);
         String fallback = copy.isEmpty() ? null : String.valueOf(copy.get(0));
         return new TabEntry(id, fallback, null, copy, icon, contentFactory);
@@ -72,7 +72,7 @@ public final class TabEntry {
         return richTooltipLines;
     }
 
-    public Drawable icon() {
+    public IDrawable icon() {
         return icon;
     }
 

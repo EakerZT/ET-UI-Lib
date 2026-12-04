@@ -4,10 +4,10 @@ import org.junit.jupiter.api.Test;
 import xyz.eaker.etuilib.core.DragSession;
 import xyz.eaker.etuilib.core.Rect;
 import xyz.eaker.etuilib.core.State;
-import xyz.eaker.etuilib.core.UIEvent;
+import xyz.eaker.etuilib.core.IUIEvent;
 import xyz.eaker.etuilib.core.UIRoot;
-import xyz.eaker.etuilib.render.Drawable;
-import xyz.eaker.etuilib.render.UICanvas;
+import xyz.eaker.etuilib.render.IDrawable;
+import xyz.eaker.etuilib.render.IUICanvas;
 import xyz.eaker.etuilib.widget.Button;
 import xyz.eaker.etuilib.widget.GhostItemSlot;
 import xyz.eaker.etuilib.widget.UI;
@@ -49,8 +49,8 @@ class JivInfrastructureTest {
         // Shift+Click propagates MOD_SHIFT to MouseClick
         double cx = btn.globalRect().x() + 10;
         double cy = btn.globalRect().y() + 9;
-        root.onMouseDown(cx, cy, 0, UIEvent.MOD_SHIFT);
-        root.onMouseUp(cx, cy, 0, UIEvent.MOD_SHIFT);
+        root.onMouseDown(cx, cy, 0, IUIEvent.MOD_SHIFT);
+        root.onMouseUp(cx, cy, 0, IUIEvent.MOD_SHIFT);
         assertTrue(shiftClicked.get());
     }
 
@@ -81,7 +81,7 @@ class JivInfrastructureTest {
                 () -> canceled.set(true)
         ));
 
-        UICanvas spyCanvas = new UICanvas() {
+        IUICanvas spyCanvas = new IUICanvas() {
             @Override public void fillRect(int x, int y, int width, int height, int argb) {
                 if (argb == DragSession.DEFAULT_TARGET_HIGHLIGHT) {
                     highlightDraws.incrementAndGet();
@@ -98,7 +98,7 @@ class JivInfrastructureTest {
         };
 
         overlayRoot.renderOverlays(spyCanvas);
-        assertEquals(1, highlightDraws.get(), "Accepting host GhostDropTarget must be highlighted");
+        assertEquals(1, highlightDraws.get(), "Accepting host IGhostDropTarget must be highlighted");
         assertEquals(1, previewDraws.get(), "Drag preview must render at cursor");
 
         // Release mouse directly over hostTarget -> accepts drop across roots
@@ -112,7 +112,7 @@ class JivInfrastructureTest {
 
         // Starting another drag and pressing ESC cancels it
         AtomicBoolean escCanceled = new AtomicBoolean(false);
-        overlayRoot.startDrag(new DragSession("gold", Drawable.solid(0xFFFFD700), 16, 16,
+        overlayRoot.startDrag(new DragSession("gold", IDrawable.solid(0xFFFFD700), 16, 16,
                 DragSession.DEFAULT_TARGET_HIGHLIGHT, null, () -> escCanceled.set(true)));
         assertTrue(overlayRoot.onKeyDown(256, 0, 0));
         assertNull(overlayRoot.activeDrag());
@@ -134,7 +134,7 @@ class JivInfrastructureTest {
         root.layoutIfNeeded();
         root.onMouseMove(btn.globalRect().x() + 5, btn.globalRect().y() + 5);
 
-        UICanvas nativeCanvas = new UICanvas() {
+        IUICanvas nativeCanvas = new IUICanvas() {
             @Override public void fillRect(int x, int y, int width, int height, int argb) {}
             @Override public void drawBorder(int x, int y, int width, int height, int argb) {}
             @Override public void drawText(String text, int x, int y, int argb, boolean shadow) {}

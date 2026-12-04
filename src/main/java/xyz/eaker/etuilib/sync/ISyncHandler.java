@@ -3,13 +3,13 @@ package xyz.eaker.etuilib.sync;
 /**
  * Unit of client-server synchronization registered inside a SyncManager.
  */
-public interface SyncHandler {
+public interface ISyncHandler {
 
     /**
      * Called every tick on the server (e.g. inside AbstractContainerMenu#broadcastChanges).
      * Sends a delta packet via transport only when the underlying server value changed.
      */
-    void detectAndSendChanges(String key, SyncTransport transport, boolean forceInitial);
+    void detectAndSendChanges(String key, ISyncTransport transport, boolean forceInitial);
 
     /**
      * Called on the client when an S2C delta packet arrives for this handler.

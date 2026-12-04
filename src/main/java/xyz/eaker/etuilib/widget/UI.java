@@ -9,7 +9,7 @@ import xyz.eaker.etuilib.layout.Row;
 import xyz.eaker.etuilib.layout.ScrollView;
 import xyz.eaker.etuilib.layout.Spacer;
 import xyz.eaker.etuilib.layout.Stack;
-import xyz.eaker.etuilib.render.Drawable;
+import xyz.eaker.etuilib.render.IDrawable;
 
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -119,7 +119,7 @@ public final class UI {
         return Button.ofRich(richTextSupplier);
     }
 
-    public static Button iconButton(Drawable icon) {
+    public static Button iconButton(IDrawable icon) {
         return new Button().icon(icon);
     }
 
@@ -219,7 +219,7 @@ public final class UI {
         return new DisplayPanel(scrollable);
     }
 
-    public static CollapsiblePanel collapsiblePanel(String title, Drawable icon, UIElement body) {
+    public static CollapsiblePanel collapsiblePanel(String title, IDrawable icon, UIElement body) {
         return new CollapsiblePanel(title, icon, body);
     }
 

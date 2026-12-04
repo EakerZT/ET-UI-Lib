@@ -1,16 +1,28 @@
 package xyz.eaker.etuilib.neoforge;
 
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.inventory.MenuType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
-@Mod(ETUILibMod.MOD_ID)
-public class ETUILibMod {
+@Mod(ETUIMod.MOD_ID)
+public class ETUIMod {
 
     public static final String MOD_ID = "etuilib";
 
-    public ETUILibMod(IEventBus modBus) {
+    public static final DeferredRegister<MenuType<?>> MENUS =
+            DeferredRegister.create(Registries.MENU, MOD_ID);
+
+    public static final DeferredHolder<MenuType<?>, MenuType<ETDynamicMenu>> DYNAMIC_MENU =
+            MENUS.register("dynamic_ui", () -> IMenuTypeExtension.create(ETDynamicMenu::fromNetwork));
+
+    public ETUIMod(IEventBus modBus) {
+        MENUS.register(modBus);
         modBus.addListener(this::onRegisterPayloads);
     }
 

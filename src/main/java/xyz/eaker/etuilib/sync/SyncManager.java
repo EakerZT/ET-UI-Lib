@@ -12,12 +12,12 @@ import java.util.Objects;
 public class SyncManager {
 
     private final boolean isClient;
-    private final SyncTransport transport;
-    private final Map<String, SyncHandler> handlers = new LinkedHashMap<>();
+    private final ISyncTransport transport;
+    private final Map<String, ISyncHandler> handlers = new LinkedHashMap<>();
     private final Map<String, SlotGroup> slotGroups = new LinkedHashMap<>();
     private boolean firstBroadcast = true;
 
-    public SyncManager(boolean isClient, SyncTransport transport) {
+    public SyncManager(boolean isClient, ISyncTransport transport) {
         this.isClient = isClient;
         this.transport = Objects.requireNonNull(transport);
     }
@@ -88,7 +88,7 @@ public class SyncManager {
         if (isClient) return;
         boolean force = firstBroadcast;
         firstBroadcast = false;
-        for (Map.Entry<String, SyncHandler> entry : handlers.entrySet()) {
+        for (Map.Entry<String, ISyncHandler> entry : handlers.entrySet()) {
             entry.getValue().detectAndSendChanges(entry.getKey(), transport, force);
         }
     }
@@ -97,7 +97,7 @@ public class SyncManager {
      * Call on client when SyncValueS2CPayload arrives.
      */
     public void receiveFromServer(String key, byte[] payload) {
-        SyncHandler handler = handlers.get(key);
+        ISyncHandler handler = handlers.get(key);
         if (handler != null) {
             handler.readFromServer(payload);
         }
@@ -107,7 +107,7 @@ public class SyncManager {
      * Call on server when SyncActionC2SPayload arrives.
      */
     public void receiveFromClient(String key, byte[] payload) {
-        SyncHandler handler = handlers.get(key);
+        ISyncHandler handler = handlers.get(key);
         if (handler != null) {
             handler.handleClientAction(payload);
         }

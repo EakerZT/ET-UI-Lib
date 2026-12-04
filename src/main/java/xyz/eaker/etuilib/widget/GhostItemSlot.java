@@ -1,11 +1,11 @@
 package xyz.eaker.etuilib.widget;
 
-import xyz.eaker.etuilib.core.GhostDropTarget;
+import xyz.eaker.etuilib.core.IGhostDropTarget;
 import xyz.eaker.etuilib.core.Rect;
 import xyz.eaker.etuilib.core.UICursor;
-import xyz.eaker.etuilib.core.UIEvent;
-import xyz.eaker.etuilib.render.Drawable;
-import xyz.eaker.etuilib.render.UICanvas;
+import xyz.eaker.etuilib.core.IUIEvent;
+import xyz.eaker.etuilib.render.IDrawable;
+import xyz.eaker.etuilib.render.IUICanvas;
 
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -16,16 +16,16 @@ import java.util.function.Supplier;
  * Non-consuming ghost item filter/sample slot.
  * Does not register in vanilla {@code AbstractContainerMenu.slots}.
  * Supports click-to-set / click-empty-to-clear, optional wheel count adjustment,
- * and {@link GhostDropTarget} for JIV ingredient drag-and-drop.
+ * and {@link IGhostDropTarget} for JIV ingredient drag-and-drop.
  */
-public class GhostItemSlot<I> extends AbstractSlotWidget implements GhostDropTarget {
+public class GhostItemSlot<I> extends AbstractSlotWidget implements IGhostDropTarget {
 
     private final Supplier<I> sampleSupplier;
     private final Consumer<I> onSetSample;
     private Supplier<I> carriedItemSupplier;
     private Predicate<Object> acceptFilter;
     private Function<Object, I> dropConverter;
-    private Function<I, Drawable> itemRenderer;
+    private Function<I, IDrawable> itemRenderer;
     private Consumer<Integer> onWheelAdjust;
 
     public GhostItemSlot(Supplier<I> sampleSupplier, Consumer<I> onSetSample) {
@@ -38,7 +38,7 @@ public class GhostItemSlot<I> extends AbstractSlotWidget implements GhostDropTar
         return this;
     }
 
-    public GhostItemSlot<I> itemRenderer(Function<I, Drawable> itemRenderer) {
+    public GhostItemSlot<I> itemRenderer(Function<I, IDrawable> itemRenderer) {
         this.itemRenderer = itemRenderer;
         return this;
     }
@@ -96,28 +96,28 @@ public class GhostItemSlot<I> extends AbstractSlotWidget implements GhostDropTar
     }
 
     @Override
-    protected void onRenderContent(UICanvas canvas, Rect inner) {
+    protected void onRenderContent(IUICanvas canvas, Rect inner) {
         I sample = sampleSupplier != null ? sampleSupplier.get() : null;
         if (sample == null || itemRenderer == null) return;
-        Drawable d = itemRenderer.apply(sample);
+        IDrawable d = itemRenderer.apply(sample);
         if (d != null) {
             d.draw(canvas, inner);
         }
     }
 
     @Override
-    public void onEvent(UIEvent event) {
+    public void onEvent(IUIEvent event) {
         if (!isEffectivelyEnabled()) {
-            if (event instanceof UIEvent.MouseDown || event instanceof UIEvent.MouseClick || event instanceof UIEvent.MouseScroll) {
+            if (event instanceof IUIEvent.MouseDown || event instanceof IUIEvent.MouseClick || event instanceof IUIEvent.MouseScroll) {
                 event.consume();
             }
             return;
         }
-        if (event instanceof UIEvent.MouseDown down) {
+        if (event instanceof IUIEvent.MouseDown down) {
             down.consume();
             return;
         }
-        if (event instanceof UIEvent.MouseClick click && onSetSample != null) {
+        if (event instanceof IUIEvent.MouseClick click && onSetSample != null) {
             if (click.button() == 1 || click.button() == 2) {
                 // Right/middle click clears filter sample
                 if (hoveredResource() != null) {
@@ -142,7 +142,7 @@ public class GhostItemSlot<I> extends AbstractSlotWidget implements GhostDropTar
                 return;
             }
         }
-        if (event instanceof UIEvent.MouseScroll scroll && onWheelAdjust != null && hoveredResource() != null) {
+        if (event instanceof IUIEvent.MouseScroll scroll && onWheelAdjust != null && hoveredResource() != null) {
             int delta = scroll.deltaY() > 0 ? 1 : -1;
             onWheelAdjust.accept(delta);
             scroll.consume();

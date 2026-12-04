@@ -5,9 +5,9 @@ import xyz.eaker.etuilib.core.Size;
 import xyz.eaker.etuilib.core.State;
 import xyz.eaker.etuilib.core.UICursor;
 import xyz.eaker.etuilib.core.UIElement;
-import xyz.eaker.etuilib.core.UIEvent;
+import xyz.eaker.etuilib.core.IUIEvent;
 import xyz.eaker.etuilib.render.ThemeSlot;
-import xyz.eaker.etuilib.render.UICanvas;
+import xyz.eaker.etuilib.render.IUICanvas;
 
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -118,7 +118,7 @@ public class Checkbox extends UIElement {
     }
 
     @Override
-    protected void onRender(UICanvas canvas) {
+    protected void onRender(IUICanvas canvas) {
         var t = canvas.theme();
         boolean active = isEffectivelyEnabled();
         boolean checked = isChecked();
@@ -153,24 +153,24 @@ public class Checkbox extends UIElement {
     }
 
     @Override
-    public void onEvent(UIEvent event) {
+    public void onEvent(IUIEvent event) {
         if (!isEffectivelyEnabled()) {
-            if (event instanceof UIEvent.MouseDown || event instanceof UIEvent.MouseClick) {
+            if (event instanceof IUIEvent.MouseDown || event instanceof IUIEvent.MouseClick) {
                 event.consume();
             }
             return;
         }
-        if (event instanceof UIEvent.MouseDown down && down.button() == 0) {
+        if (event instanceof IUIEvent.MouseDown down && down.button() == 0) {
             down.consume();
             return;
         }
-        if (event instanceof UIEvent.MouseClick click && click.button() == 0) {
+        if (event instanceof IUIEvent.MouseClick click && click.button() == 0) {
             if (root != null) root.playClickSound();
             toggle();
             click.consume();
             return;
         }
-        if (event instanceof UIEvent.KeyDown key
+        if (event instanceof IUIEvent.KeyDown key
                 && (key.keyCode() == KEY_SPACE || key.keyCode() == KEY_ENTER || key.keyCode() == KEY_KP_ENTER)) {
             if (root != null) root.playClickSound();
             toggle();

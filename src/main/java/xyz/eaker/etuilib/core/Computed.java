@@ -13,11 +13,11 @@ import java.util.function.Supplier;
  * Lazy, memoized derived reactive value that automatically tracks any {@link State},
  * {@link ObservableList}, or upstream {@link Computed} read inside its computation.
  */
-public class Computed<T> implements Supplier<T>, Reactive.Dependency, Reactive.Observer, AutoCloseable {
+public class Computed<T> implements Supplier<T>, Reactive.IDependency, Reactive.IObserver, AutoCloseable {
 
     private final Supplier<T> computer;
-    private final Set<Reactive.Dependency> dependencies = new LinkedHashSet<>();
-    private final List<Reactive.Observer> observers = new CopyOnWriteArrayList<>();
+    private final Set<Reactive.IDependency> dependencies = new LinkedHashSet<>();
+    private final List<Reactive.IObserver> observers = new CopyOnWriteArrayList<>();
     private final List<Consumer<T>> listeners = new CopyOnWriteArrayList<>();
 
     private T cachedValue;
@@ -83,19 +83,19 @@ public class Computed<T> implements Supplier<T>, Reactive.Dependency, Reactive.O
     }
 
     @Override
-    public void addObserver(Reactive.Observer observer) {
+    public void addObserver(Reactive.IObserver observer) {
         if (!disposed && !observers.contains(observer)) {
             observers.add(observer);
         }
     }
 
     @Override
-    public void removeObserver(Reactive.Observer observer) {
+    public void removeObserver(Reactive.IObserver observer) {
         observers.remove(observer);
     }
 
     @Override
-    public void recordDependency(Reactive.Dependency dependency) {
+    public void recordDependency(Reactive.IDependency dependency) {
         if (!disposed) {
             dependencies.add(dependency);
         }
@@ -144,7 +144,7 @@ public class Computed<T> implements Supplier<T>, Reactive.Dependency, Reactive.O
 
     private void cleanupDependencies() {
         if (dependencies.isEmpty()) return;
-        for (Reactive.Dependency dep : dependencies) {
+        for (Reactive.IDependency dep : dependencies) {
             dep.removeObserver(this);
         }
         dependencies.clear();

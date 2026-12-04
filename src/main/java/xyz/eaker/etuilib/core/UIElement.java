@@ -1,7 +1,7 @@
 package xyz.eaker.etuilib.core;
 
-import xyz.eaker.etuilib.render.Drawable;
-import xyz.eaker.etuilib.render.UICanvas;
+import xyz.eaker.etuilib.render.IDrawable;
+import xyz.eaker.etuilib.render.IUICanvas;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -56,7 +56,7 @@ public class UIElement {
     protected Rect globalRect = Rect.ZERO;
 
     // Rendering & event callbacks
-    protected Drawable background;
+    protected IDrawable background;
     protected int tintColor = 0xFFFFFFFF;
     protected UICursor cursor;
     protected String id;
@@ -64,12 +64,12 @@ public class UIElement {
     protected Supplier<List<?>> richTooltipSupplier;
     protected Supplier<Object> tooltipImageSupplier;
     protected Supplier<Object> tooltipItemContextSupplier;
-    protected Consumer<UIEvent.MouseClick> onClick;
-    protected Consumer<UIEvent.MouseDrag> onDrag;
-    protected Consumer<UIEvent.MouseScroll> onScroll;
-    protected Consumer<UIEvent.KeyDown> onKeyDown;
-    protected Consumer<UIEvent.KeyUp> onKeyUp;
-    protected Consumer<UIEvent.CharTyped> onCharTyped;
+    protected Consumer<IUIEvent.MouseClick> onClick;
+    protected Consumer<IUIEvent.MouseDrag> onDrag;
+    protected Consumer<IUIEvent.MouseScroll> onScroll;
+    protected Consumer<IUIEvent.KeyDown> onKeyDown;
+    protected Consumer<IUIEvent.KeyUp> onKeyUp;
+    protected Consumer<IUIEvent.CharTyped> onCharTyped;
     protected Runnable onTickCallback;
 
     // --- Fluent configuration ---
@@ -264,7 +264,7 @@ public class UIElement {
         }
     }
 
-    public UIElement background(Drawable background) {
+    public UIElement background(IDrawable background) {
         this.background = background;
         return this;
     }
@@ -367,32 +367,32 @@ public class UIElement {
         return tooltipItemContextSupplier != null ? tooltipItemContextSupplier.get() : null;
     }
 
-    public UIElement onClick(Consumer<UIEvent.MouseClick> handler) {
+    public UIElement onClick(Consumer<IUIEvent.MouseClick> handler) {
         this.onClick = handler;
         return this;
     }
 
-    public UIElement onDrag(Consumer<UIEvent.MouseDrag> handler) {
+    public UIElement onDrag(Consumer<IUIEvent.MouseDrag> handler) {
         this.onDrag = handler;
         return this;
     }
 
-    public UIElement onScroll(Consumer<UIEvent.MouseScroll> handler) {
+    public UIElement onScroll(Consumer<IUIEvent.MouseScroll> handler) {
         this.onScroll = handler;
         return this;
     }
 
-    public UIElement onKeyDown(Consumer<UIEvent.KeyDown> handler) {
+    public UIElement onKeyDown(Consumer<IUIEvent.KeyDown> handler) {
         this.onKeyDown = handler;
         return this;
     }
 
-    public UIElement onKeyUp(Consumer<UIEvent.KeyUp> handler) {
+    public UIElement onKeyUp(Consumer<IUIEvent.KeyUp> handler) {
         this.onKeyUp = handler;
         return this;
     }
 
-    public UIElement onCharTyped(Consumer<UIEvent.CharTyped> handler) {
+    public UIElement onCharTyped(Consumer<IUIEvent.CharTyped> handler) {
         this.onCharTyped = handler;
         return this;
     }
@@ -702,7 +702,7 @@ public class UIElement {
 
     // --- Rendering ---
 
-    public void render(UICanvas canvas) {
+    public void render(IUICanvas canvas) {
         if (!isVisible()) return;
         if (background != null) {
             background.draw(canvas, globalRect);
@@ -718,9 +718,9 @@ public class UIElement {
         }
     }
 
-    protected void onRender(UICanvas canvas) {}
+    protected void onRender(IUICanvas canvas) {}
 
-    protected void renderChildren(UICanvas canvas) {
+    protected void renderChildren(IUICanvas canvas) {
         for (UIElement child : getChildrenInPaintOrder()) {
             child.render(canvas);
         }
@@ -798,34 +798,34 @@ public class UIElement {
 
     // --- Event Handling ---
 
-    public void onEvent(UIEvent event) {
+    public void onEvent(IUIEvent event) {
         switch (event) {
-            case UIEvent.MouseClick click -> {
+            case IUIEvent.MouseClick click -> {
                 if (onClick != null) {
                     onClick.accept(click);
                 }
             }
-            case UIEvent.MouseDrag drag -> {
+            case IUIEvent.MouseDrag drag -> {
                 if (onDrag != null) {
                     onDrag.accept(drag);
                 }
             }
-            case UIEvent.MouseScroll scroll -> {
+            case IUIEvent.MouseScroll scroll -> {
                 if (onScroll != null) {
                     onScroll.accept(scroll);
                 }
             }
-            case UIEvent.KeyDown key -> {
+            case IUIEvent.KeyDown key -> {
                 if (onKeyDown != null) {
                     onKeyDown.accept(key);
                 }
             }
-            case UIEvent.KeyUp keyUp -> {
+            case IUIEvent.KeyUp keyUp -> {
                 if (onKeyUp != null) {
                     onKeyUp.accept(keyUp);
                 }
             }
-            case UIEvent.CharTyped ch -> {
+            case IUIEvent.CharTyped ch -> {
                 if (onCharTyped != null) {
                     onCharTyped.accept(ch);
                 }

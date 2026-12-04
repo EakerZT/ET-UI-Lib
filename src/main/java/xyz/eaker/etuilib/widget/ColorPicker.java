@@ -8,11 +8,11 @@ import xyz.eaker.etuilib.core.Size;
 import xyz.eaker.etuilib.core.State;
 import xyz.eaker.etuilib.core.UICursor;
 import xyz.eaker.etuilib.core.UIElement;
-import xyz.eaker.etuilib.core.UIEvent;
+import xyz.eaker.etuilib.core.IUIEvent;
 import xyz.eaker.etuilib.layout.Column;
 import xyz.eaker.etuilib.layout.Row;
-import xyz.eaker.etuilib.render.Drawable;
-import xyz.eaker.etuilib.render.UICanvas;
+import xyz.eaker.etuilib.render.IDrawable;
+import xyz.eaker.etuilib.render.IUICanvas;
 
 import java.util.Locale;
 import java.util.Objects;
@@ -137,7 +137,7 @@ public class ColorPicker extends UIElement {
         bottomRow.addChildren(preview, hexField);
 
         Column popup = new Column().gap(4);
-        popup.padding(5).background(Drawable.standardPanel());
+        popup.padding(5).background(IDrawable.standardPanel());
         popup.addChildren(topRow, bottomRow);
 
         this.activePopup = root.openPopover(
@@ -198,7 +198,7 @@ public class ColorPicker extends UIElement {
     }
 
     @Override
-    protected void onRender(UICanvas canvas) {
+    protected void onRender(IUICanvas canvas) {
         var t = canvas.theme();
         boolean active = isEffectivelyEnabled();
         boolean hovered = active && (isOpen() || (root != null && root.hoveredElement() == this));
@@ -223,18 +223,18 @@ public class ColorPicker extends UIElement {
     }
 
     @Override
-    public void onEvent(UIEvent event) {
+    public void onEvent(IUIEvent event) {
         if (!isEffectivelyEnabled()) {
-            if (event instanceof UIEvent.MouseDown || event instanceof UIEvent.MouseClick) {
+            if (event instanceof IUIEvent.MouseDown || event instanceof IUIEvent.MouseClick) {
                 event.consume();
             }
             return;
         }
-        if (event instanceof UIEvent.MouseDown down && down.button() == 0) {
+        if (event instanceof IUIEvent.MouseDown down && down.button() == 0) {
             down.consume();
             return;
         }
-        if (event instanceof UIEvent.MouseClick click && click.button() == 0) {
+        if (event instanceof IUIEvent.MouseClick click && click.button() == 0) {
             if (root != null) root.playClickSound();
             open();
             click.consume();
@@ -319,7 +319,7 @@ public class ColorPicker extends UIElement {
         }
 
         @Override
-        protected void onRender(UICanvas canvas) {
+        protected void onRender(IUICanvas canvas) {
             int step = 3;
             int w = globalRect.width();
             int h = globalRect.height();
@@ -340,15 +340,15 @@ public class ColorPicker extends UIElement {
         }
 
         @Override
-        public void onEvent(UIEvent event) {
-            if (event instanceof UIEvent.MouseDown down && down.button() == 0) {
+        public void onEvent(IUIEvent event) {
+            if (event instanceof IUIEvent.MouseDown down && down.button() == 0) {
                 dragging = true;
                 update(down.mouseX(), down.mouseY());
                 down.consume();
-            } else if (event instanceof UIEvent.MouseDrag drag && dragging) {
+            } else if (event instanceof IUIEvent.MouseDrag drag && dragging) {
                 update(drag.mouseX(), drag.mouseY());
                 drag.consume();
-            } else if (event instanceof UIEvent.MouseUp up && dragging) {
+            } else if (event instanceof IUIEvent.MouseUp up && dragging) {
                 dragging = false;
                 up.consume();
             }
@@ -378,7 +378,7 @@ public class ColorPicker extends UIElement {
         }
 
         @Override
-        protected void onRender(UICanvas canvas) {
+        protected void onRender(IUICanvas canvas) {
             int w = globalRect.width();
             int h = globalRect.height();
             for (int dy = 0; dy < h; dy++) {
@@ -391,15 +391,15 @@ public class ColorPicker extends UIElement {
         }
 
         @Override
-        public void onEvent(UIEvent event) {
-            if (event instanceof UIEvent.MouseDown down && down.button() == 0) {
+        public void onEvent(IUIEvent event) {
+            if (event instanceof IUIEvent.MouseDown down && down.button() == 0) {
                 dragging = true;
                 update(down.mouseY());
                 down.consume();
-            } else if (event instanceof UIEvent.MouseDrag drag && dragging) {
+            } else if (event instanceof IUIEvent.MouseDrag drag && dragging) {
                 update(drag.mouseY());
                 drag.consume();
-            } else if (event instanceof UIEvent.MouseUp up && dragging) {
+            } else if (event instanceof IUIEvent.MouseUp up && dragging) {
                 dragging = false;
                 up.consume();
             }
@@ -435,7 +435,7 @@ public class ColorPicker extends UIElement {
         }
 
         @Override
-        protected void onRender(UICanvas canvas) {
+        protected void onRender(IUICanvas canvas) {
             int w = globalRect.width();
             int h = globalRect.height();
             int rgb = hsvToRgb(hue.get(), sat.get(), val.get()) & 0x00FFFFFF;
@@ -446,15 +446,15 @@ public class ColorPicker extends UIElement {
         }
 
         @Override
-        public void onEvent(UIEvent event) {
-            if (event instanceof UIEvent.MouseDown down && down.button() == 0) {
+        public void onEvent(IUIEvent event) {
+            if (event instanceof IUIEvent.MouseDown down && down.button() == 0) {
                 dragging = true;
                 update(down.mouseY());
                 down.consume();
-            } else if (event instanceof UIEvent.MouseDrag drag && dragging) {
+            } else if (event instanceof IUIEvent.MouseDrag drag && dragging) {
                 update(drag.mouseY());
                 drag.consume();
-            } else if (event instanceof UIEvent.MouseUp up && dragging) {
+            } else if (event instanceof IUIEvent.MouseUp up && dragging) {
                 dragging = false;
                 up.consume();
             }

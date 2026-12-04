@@ -5,10 +5,10 @@ import xyz.eaker.etuilib.core.Constraints;
 import xyz.eaker.etuilib.core.Rect;
 import xyz.eaker.etuilib.core.Size;
 import xyz.eaker.etuilib.core.UIElement;
-import xyz.eaker.etuilib.core.UIEvent;
-import xyz.eaker.etuilib.render.Drawable;
+import xyz.eaker.etuilib.core.IUIEvent;
+import xyz.eaker.etuilib.render.IDrawable;
 import xyz.eaker.etuilib.render.ThemeSlot;
-import xyz.eaker.etuilib.render.UICanvas;
+import xyz.eaker.etuilib.render.IUICanvas;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -482,7 +482,7 @@ public class WindowFrame extends UIElement {
     }
 
     @Override
-    protected void renderChildren(UICanvas canvas) {
+    protected void renderChildren(IUICanvas canvas) {
         super.renderChildren(canvas);
         renderSeamInnerCorners(canvas);
     }
@@ -491,7 +491,7 @@ public class WindowFrame extends UIElement {
      * Automatically detects where top ears/active tab and right scroll ear meet {@link #mainPanel}
      * and draws 3x3 L-shaped inner corner junction patches on non-flush junctions.
      */
-    private void renderSeamInnerCorners(UICanvas canvas) {
+    private void renderSeamInnerCorners(IUICanvas canvas) {
         Rect panel = mainPanel.globalRect();
         if (panel.width() <= 0 || panel.height() <= 0) return;
         int tint = effectiveTint();
@@ -532,7 +532,7 @@ public class WindowFrame extends UIElement {
         }
     }
 
-    private void drawLeftEdgeJunctions(UICanvas canvas, Rect ear, Rect panel, int tint) {
+    private void drawLeftEdgeJunctions(IUICanvas canvas, Rect ear, Rect panel, int tint) {
         if (ear.width() <= 0 || ear.height() <= 0) return;
         int seamX = panel.x();
         // Top side inset -> ┘ inner corner (missing top-left)
@@ -545,7 +545,7 @@ public class WindowFrame extends UIElement {
         }
     }
 
-    private void drawTopEdgeJunctions(UICanvas canvas, Rect ear, Rect panel, int tint) {
+    private void drawTopEdgeJunctions(IUICanvas canvas, Rect ear, Rect panel, int tint) {
         if (ear.width() <= 0 || ear.height() <= 0) return;
         // Left side inset -> ┘ inner corner (missing top-left)
         if (ear.x() > panel.x()) {
@@ -557,7 +557,7 @@ public class WindowFrame extends UIElement {
         }
     }
 
-    private void drawRightEdgeJunctions(UICanvas canvas, Rect ear, Rect panel, int tint) {
+    private void drawRightEdgeJunctions(IUICanvas canvas, Rect ear, Rect panel, int tint) {
         if (ear.width() <= 0 || ear.height() <= 0) return;
         int seamX = panel.right() - CORNER_SIZE;
         // Top side inset -> └ inner corner (missing top-right)
@@ -654,7 +654,7 @@ public class WindowFrame extends UIElement {
         }
 
         @Override
-        protected void onRender(UICanvas canvas) {
+        protected void onRender(IUICanvas canvas) {
             var t = canvas.theme();
             boolean selected = Objects.equals(controller.activeTabId().get(), entry.id());
             String slotKey = leftSide
@@ -696,12 +696,12 @@ public class WindowFrame extends UIElement {
         }
 
         @Override
-        public void onEvent(UIEvent event) {
-            if (event instanceof UIEvent.MouseDown down) {
+        public void onEvent(IUIEvent event) {
+            if (event instanceof IUIEvent.MouseDown down) {
                 down.consume();
                 return;
             }
-            if (event instanceof UIEvent.MouseClick click) {
+            if (event instanceof IUIEvent.MouseClick click) {
                 boolean alreadySelected = Objects.equals(controller.activeTabId().peek(), entry.id());
                 if (!alreadySelected) {
                     if (root != null) {

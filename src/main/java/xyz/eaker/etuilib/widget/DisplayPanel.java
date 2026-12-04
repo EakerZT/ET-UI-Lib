@@ -4,7 +4,7 @@ import xyz.eaker.etuilib.core.UIElement;
 import xyz.eaker.etuilib.layout.Column;
 import xyz.eaker.etuilib.layout.ScrollView;
 import xyz.eaker.etuilib.render.ThemeSlot;
-import xyz.eaker.etuilib.render.UICanvas;
+import xyz.eaker.etuilib.render.IUICanvas;
 
 /**
  * Recessed dark information display panel (e.g. multiblock controller status screen).
@@ -57,7 +57,7 @@ public class DisplayPanel extends Column {
     }
 
     @Override
-    protected void onRender(UICanvas canvas) {
+    protected void onRender(IUICanvas canvas) {
         if (background != null) return;
         int tint = effectiveTint();
         if (!canvas.drawThemed(ThemeSlot.INPUT, globalRect.x(), globalRect.y(), globalRect.width(), globalRect.height(), tint)) {

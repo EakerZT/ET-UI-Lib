@@ -1,6 +1,6 @@
 package xyz.eaker.etuilib.core;
 
-import xyz.eaker.etuilib.render.UICanvas;
+import xyz.eaker.etuilib.render.IUICanvas;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -150,7 +150,7 @@ public class OverlayStack {
         return new int[]{x, y};
     }
 
-    public void renderAll(UICanvas canvas, int screenWidth, int screenHeight) {
+    public void renderAll(IUICanvas canvas, int screenWidth, int screenHeight) {
         for (OverlayLayer layer : OverlayLayer.values()) {
             for (OverlayEntry entry : layers.get(layer)) {
                 if (entry.dimBackground()) {

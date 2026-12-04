@@ -21,15 +21,15 @@ import java.util.function.Supplier;
  */
 public class AbsoluteLayout extends UIElement {
 
-    public sealed interface Placement permits FixedPos, Pinned, DynamicRect {}
+    public sealed interface IPlacement permits FixedPos, Pinned, DynamicRect {}
 
-    public record FixedPos(int x, int y) implements Placement {}
+    public record FixedPos(int x, int y) implements IPlacement {}
 
-    public record Pinned(Integer left, Integer top, Integer right, Integer bottom) implements Placement {}
+    public record Pinned(Integer left, Integer top, Integer right, Integer bottom) implements IPlacement {}
 
-    public record DynamicRect(Supplier<Rect> boundsSupplier) implements Placement {}
+    public record DynamicRect(Supplier<Rect> boundsSupplier) implements IPlacement {}
 
-    private final Map<UIElement, Placement> placements = new HashMap<>();
+    private final Map<UIElement, IPlacement> placements = new HashMap<>();
     private final Map<UIElement, Rect> resolvedRects = new HashMap<>();
 
     public AbsoluteLayout() {
@@ -109,7 +109,7 @@ public class AbsoluteLayout extends UIElement {
 
         for (UIElement child : children) {
             if (!child.isVisible()) continue;
-            Placement p = placements.getOrDefault(child, new FixedPos(0, 0));
+            IPlacement p = placements.getOrDefault(child, new FixedPos(0, 0));
 
             if (p instanceof DynamicRect dr) {
                 Rect r = dr.boundsSupplier().get();

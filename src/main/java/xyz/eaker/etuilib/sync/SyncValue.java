@@ -10,9 +10,9 @@ import java.util.function.Supplier;
  * Reactive server-authoritative value synced S2C on change, with optional C2S request updates.
  * Client UI widgets simply read/subscribe to {@link #state()}.
  */
-public class SyncValue<T> implements SyncHandler {
+public class SyncValue<T> implements ISyncHandler {
 
-    private final SyncCodec<T> codec;
+    private final ISyncCodec<T> codec;
     private final Supplier<T> serverGetter;
     private final Consumer<T> serverSetter;
     private final State<T> clientState;
@@ -22,18 +22,18 @@ public class SyncValue<T> implements SyncHandler {
     private String boundKey;
     private SyncManager manager;
 
-    public SyncValue(SyncCodec<T> codec, T initialValue, Supplier<T> serverGetter, Consumer<T> serverSetter) {
+    public SyncValue(ISyncCodec<T> codec, T initialValue, Supplier<T> serverGetter, Consumer<T> serverSetter) {
         this.codec = Objects.requireNonNull(codec);
         this.serverGetter = serverGetter;
         this.serverSetter = serverSetter;
         this.clientState = State.of(initialValue);
     }
 
-    public static <T> SyncValue<T> readOnly(SyncCodec<T> codec, T initial, Supplier<T> serverGetter) {
+    public static <T> SyncValue<T> readOnly(ISyncCodec<T> codec, T initial, Supplier<T> serverGetter) {
         return new SyncValue<>(codec, initial, serverGetter, null);
     }
 
-    public static <T> SyncValue<T> readWrite(SyncCodec<T> codec, T initial, Supplier<T> serverGetter, Consumer<T> serverSetter) {
+    public static <T> SyncValue<T> readWrite(ISyncCodec<T> codec, T initial, Supplier<T> serverGetter, Consumer<T> serverSetter) {
         return new SyncValue<>(codec, initial, serverGetter, serverSetter);
     }
 
@@ -62,7 +62,7 @@ public class SyncValue<T> implements SyncHandler {
     }
 
     @Override
-    public void detectAndSendChanges(String key, SyncTransport transport, boolean forceInitial) {
+    public void detectAndSendChanges(String key, ISyncTransport transport, boolean forceInitial) {
         if (serverGetter == null) return;
         T current = serverGetter.get();
         if (forceInitial || !initialized || !Objects.equals(lastSentValue, current)) {

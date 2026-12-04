@@ -2,9 +2,9 @@ package xyz.eaker.etuilib.widget;
 
 import xyz.eaker.etuilib.core.Rect;
 import xyz.eaker.etuilib.core.UICursor;
-import xyz.eaker.etuilib.core.UIEvent;
-import xyz.eaker.etuilib.render.Drawable;
-import xyz.eaker.etuilib.render.UICanvas;
+import xyz.eaker.etuilib.core.IUIEvent;
+import xyz.eaker.etuilib.render.IDrawable;
+import xyz.eaker.etuilib.render.IUICanvas;
 
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -13,15 +13,15 @@ import java.util.function.Supplier;
 
 /**
  * Fluid tank/slot widget supporting bottom-up fluid fill level rendering, compact mB/B formatting,
- * container click callbacks (fill/drain), underlay hint icons, and {@link xyz.eaker.etuilib.core.ResourceHoverable}.
+ * container click callbacks (fill/drain), underlay hint icons, and {@link xyz.eaker.etuilib.core.IResourceHoverable}.
  */
 public class FluidSlotWidget<F> extends AbstractSlotWidget {
 
     private final Supplier<F> fluidSupplier;
     private final LongSupplier amountSupplier;
     private final LongSupplier capacitySupplier;
-    private Function<F, Drawable> fluidRenderer;
-    private Consumer<UIEvent.MouseClick> onInteract;
+    private Function<F, IDrawable> fluidRenderer;
+    private Consumer<IUIEvent.MouseClick> onInteract;
     private boolean showAmountText = true;
     private boolean fillBarMode = true;
 
@@ -31,12 +31,12 @@ public class FluidSlotWidget<F> extends AbstractSlotWidget {
         this.capacitySupplier = capacitySupplier;
     }
 
-    public FluidSlotWidget<F> fluidRenderer(Function<F, Drawable> renderer) {
+    public FluidSlotWidget<F> fluidRenderer(Function<F, IDrawable> renderer) {
         this.fluidRenderer = renderer;
         return this;
     }
 
-    public FluidSlotWidget<F> onInteract(Consumer<UIEvent.MouseClick> handler) {
+    public FluidSlotWidget<F> onInteract(Consumer<IUIEvent.MouseClick> handler) {
         this.onInteract = handler;
         return this;
     }
@@ -79,7 +79,7 @@ public class FluidSlotWidget<F> extends AbstractSlotWidget {
     }
 
     @Override
-    protected void onRenderContent(UICanvas canvas, Rect inner) {
+    protected void onRenderContent(IUICanvas canvas, Rect inner) {
         long amount = currentAmount();
         if (amount <= 0L || fluidSupplier == null) return;
         F fluid = fluidSupplier.get();
@@ -91,7 +91,7 @@ public class FluidSlotWidget<F> extends AbstractSlotWidget {
         Rect fluidRect = new Rect(inner.x(), inner.bottom() - drawH, inner.width(), drawH);
 
         if (fluidRenderer != null) {
-            Drawable d = fluidRenderer.apply(fluid);
+            IDrawable d = fluidRenderer.apply(fluid);
             if (d != null) {
                 d.draw(canvas, fluidRect);
             }
@@ -109,18 +109,18 @@ public class FluidSlotWidget<F> extends AbstractSlotWidget {
     }
 
     @Override
-    public void onEvent(UIEvent event) {
+    public void onEvent(IUIEvent event) {
         if (!isEffectivelyEnabled()) {
-            if (event instanceof UIEvent.MouseDown || event instanceof UIEvent.MouseClick) {
+            if (event instanceof IUIEvent.MouseDown || event instanceof IUIEvent.MouseClick) {
                 event.consume();
             }
             return;
         }
-        if (event instanceof UIEvent.MouseDown down && onInteract != null) {
+        if (event instanceof IUIEvent.MouseDown down && onInteract != null) {
             down.consume();
             return;
         }
-        if (event instanceof UIEvent.MouseClick click && onInteract != null) {
+        if (event instanceof IUIEvent.MouseClick click && onInteract != null) {
             if (root != null) root.playClickSound();
             onInteract.accept(click);
             click.consume();

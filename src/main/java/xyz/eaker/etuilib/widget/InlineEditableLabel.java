@@ -2,7 +2,7 @@ package xyz.eaker.etuilib.widget;
 
 import xyz.eaker.etuilib.core.Align;
 import xyz.eaker.etuilib.core.State;
-import xyz.eaker.etuilib.core.UIEvent;
+import xyz.eaker.etuilib.core.IUIEvent;
 import xyz.eaker.etuilib.layout.Row;
 
 import java.util.function.Consumer;
@@ -128,7 +128,7 @@ public class InlineEditableLabel extends Row {
     public Button cancelButton() { return cancelButton; }
 
     @Override
-    public void onEvent(UIEvent event) {
+    public void onEvent(IUIEvent event) {
         super.onEvent(event);
     }
 }

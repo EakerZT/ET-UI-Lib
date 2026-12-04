@@ -7,7 +7,7 @@ import xyz.eaker.etuilib.core.Rect;
 import xyz.eaker.etuilib.core.State;
 import xyz.eaker.etuilib.core.UIElement;
 import xyz.eaker.etuilib.core.UIRoot;
-import xyz.eaker.etuilib.render.Drawable;
+import xyz.eaker.etuilib.render.IDrawable;
 import xyz.eaker.etuilib.widget.Button;
 import xyz.eaker.etuilib.widget.DynamicTabController;
 import xyz.eaker.etuilib.widget.TabEntry;
@@ -63,9 +63,9 @@ class UILayoutAndInteractionTest {
     @Test
     void dynamicTabsSupportAddRemoveAndActiveFallback() {
         DynamicTabController tabs = new DynamicTabController(
-                new TabEntry("meter_1", "Meter 1", Drawable.solid(0xFF888888), () -> UI.label("Page 1").id("page_1")),
-                new TabEntry("meter_2", "Meter 2", Drawable.solid(0xFF999999), () -> UI.label("Page 2").id("page_2")),
-                new TabEntry("hatch", "Energy Hatch", Drawable.solid(0xFF333333), () -> UI.label("128 V (MV)").id("page_hatch"))
+                new TabEntry("meter_1", "Meter 1", IDrawable.solid(0xFF888888), () -> UI.label("Page 1").id("page_1")),
+                new TabEntry("meter_2", "Meter 2", IDrawable.solid(0xFF999999), () -> UI.label("Page 2").id("page_2")),
+                new TabEntry("hatch", "Energy Hatch", IDrawable.solid(0xFF333333), () -> UI.label("128 V (MV)").id("page_hatch"))
         );
 
         tabs.select("hatch");
@@ -80,7 +80,7 @@ class UILayoutAndInteractionTest {
         assertEquals("meter_2", tabs.activeTabId().get());
 
         // Dynamically adding a new tab works at runtime
-        tabs.addTab(new TabEntry("cover_fluid", "Fluid Filter", Drawable.solid(0xFF00AAFF), () -> UI.label("Filter")));
+        tabs.addTab(new TabEntry("cover_fluid", "Fluid Filter", IDrawable.solid(0xFF00AAFF), () -> UI.label("Filter")));
         assertEquals(2, tabs.tabs().size());
         tabs.select("cover_fluid");
         assertEquals("cover_fluid", tabs.activeTabId().get());
@@ -107,7 +107,7 @@ class UILayoutAndInteractionTest {
         // Open a Popover anchored directly over/beside the button
         Button popBtn = UI.button("MV (128V)");
         popBtn.id("pop_btn").size(60, 20).onClick(e -> popoverClicks.incrementAndGet());
-        UIElement popoverPanel = UI.column(c -> c.padding(4).background(Drawable.standardPanel()), popBtn);
+        UIElement popoverPanel = UI.column(c -> c.padding(4).background(IDrawable.standardPanel()), popBtn);
 
         // Anchor with negative offset so popover overlaps underBtn to test occlusion
         root.openPopover(underBtn::globalRect, PopoverPlacement.BOTTOM, -20, popoverPanel, () -> dismissed.set(true));
@@ -248,7 +248,7 @@ class UILayoutAndInteractionTest {
     @Test
     void tabTooltipsCustomTextMetricsAndWidgetStates() {
         DynamicTabController tabs = new DynamicTabController(
-                new TabEntry("hatch", "Energy Hatch", Drawable.solid(0xFF333333), () -> UI.label("调试能源仓").id("title_lbl"))
+                new TabEntry("hatch", "Energy Hatch", IDrawable.solid(0xFF333333), () -> UI.label("调试能源仓").id("title_lbl"))
         );
 
         AtomicBoolean disabledClicks = new AtomicBoolean(false);
@@ -320,7 +320,7 @@ class UILayoutAndInteractionTest {
 
         // Capture fillRect calls during renderOverlays
         var backdropColors = new java.util.ArrayList<Integer>();
-        xyz.eaker.etuilib.render.UICanvas spyCanvas = new xyz.eaker.etuilib.render.UICanvas() {
+        xyz.eaker.etuilib.render.IUICanvas spyCanvas = new xyz.eaker.etuilib.render.IUICanvas() {
             @Override public xyz.eaker.etuilib.render.UITheme theme() { return root.theme(); }
             @Override public void fillRect(int x, int y, int w, int h, int argb) {
                 if (x == 0 && y == 0 && w == 300 && h == 200) {
