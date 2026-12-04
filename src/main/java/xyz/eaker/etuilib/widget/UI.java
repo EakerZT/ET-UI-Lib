@@ -337,12 +337,15 @@ public final class UI {
      * Protruding left ear panel (seamless bevel border on top/left/bottom, open right seam).
      */
     public static UIElement leftEar(UIElement content) {
-        UIElement ear = new UIElement().padding(4);
+        UIElement ear = createEarContainer();
         ear.background((canvas, r) -> {
             int tint = ear.effectiveTint();
             if (!canvas.drawThemed(xyz.eaker.etuilib.render.ThemeSlot.LEFT_EAR, r.x(), r.y(), r.width(), r.height(), tint)) {
+                int overlap = canvas.theme().panelOverlap();
                 canvas.drawStandardPanel(r.x(), r.y(), r.width(), r.height(), tint);
-                canvas.fillRect(r.right() - 3, r.y() + 2, 3, r.height() - 4, canvas.theme().panelBg());
+                if (overlap > 0) {
+                    canvas.fillRect(r.right() - overlap, r.y() + 2, overlap, r.height() - 4, canvas.theme().panelBg());
+                }
             }
         });
         if (content != null) {
@@ -366,15 +369,39 @@ public final class UI {
     }
 
     private static UIElement wrapScrollEar(ScrollBar bar, int height) {
-        UIElement ear = new UIElement().padding(4);
+        UIElement ear = createEarContainer();
         ear.background((canvas, r) -> {
             int tint = ear.effectiveTint();
             if (!canvas.drawThemed(xyz.eaker.etuilib.render.ThemeSlot.SCROLL_EAR, r.x(), r.y(), r.width(), r.height(), tint)) {
+                int overlap = canvas.theme().panelOverlap();
                 canvas.drawStandardPanel(r.x(), r.y(), r.width(), r.height(), tint);
-                canvas.fillRect(r.x(), r.y() + 2, 3, r.height() - 4, canvas.theme().panelBg());
+                if (overlap > 0) {
+                    canvas.fillRect(r.x(), r.y() + 2, overlap, r.height() - 4, canvas.theme().panelBg());
+                }
             }
         });
         ear.addChild(bar.height(height));
         return ear;
+    }
+
+    private static UIElement createEarContainer() {
+        return new UIElement() {
+            private boolean customPadding = false;
+
+            @Override
+            public UIElement padding(xyz.eaker.etuilib.core.Insets insets) {
+                this.customPadding = true;
+                return super.padding(insets);
+            }
+
+            @Override
+            protected xyz.eaker.etuilib.core.Size onMeasure(xyz.eaker.etuilib.core.Constraints constraints) {
+                if (!customPadding) {
+                    int ep = (root != null ? root.theme() : xyz.eaker.etuilib.render.UITheme.global()).earPadding();
+                    this.padding = xyz.eaker.etuilib.core.Insets.all(ep);
+                }
+                return super.onMeasure(constraints);
+            }
+        };
     }
 }

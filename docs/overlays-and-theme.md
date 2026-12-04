@@ -121,17 +121,36 @@ UITheme.setGlobal(UITheme.ENDLESS_TECH);
 uiRoot.setTheme(UITheme.DARK);
 ```
 
-### 3.2 代码派生自定义主题
+### 3.2 代码派生自定义主题（`UITheme.Builder`）
 
 ```java
+// 1. 基于内置主题派生 + 调整几何参数与贴图路径前缀
 UITheme custom = UITheme.builder("mymod:amber", "Amber")
     .parent(UITheme.DARK)
     .tintPanelGroup(0xFF6B4C2A) // 一次性染色 panel / title_ear / tab_active / left_ear / scroll_ear 及接缝内角
     .tint(ThemeSlot.PROGRESS_FILL, 0xFFFFAA00)
-    .texture("mymod:custom_tank", TextureSpec.nineSlice("mymod:textures/gui/tank.png", 32, 32, 4))
-    .build();
+    .panelMetrics(3, 4, 4)      // panelOverlap, innerCornerSize (0 可关闭内角补丁), earPadding
+    .textShadows(false, true)   // panelTextShadow, buttonTextShadow
+    .slotHighlightOutset(4)
+    .scrollbarMetrics(1, 12, 15) // trackPadding, thumbWidth, thumbHeight
+    .inputPadding(4)
+    .nineSlice("mymod:custom_tank", "mymod:textures/gui/tank.png", 32, 32, 4)
+    .buildAndRegister();
 
-UITheme.register(custom);
+// 2. 使用单张贴图集（AtlasScope）集中声明多个控件切片
+UITheme flat = UITheme.builder("mymod:flat", "Flat")
+    .parent(UITheme.DARK)
+    .panelMetrics(1, 0, 2)
+    .atlas("mymod:textures/gui/flat_atlas.png", 128, 128, a -> a
+        .nineSlice(ThemeSlot.PANEL, 0, 0, 16, 16, 2)
+        .nineSlice(ThemeSlot.LEFT_EAR, 16, 0, 16, 16, 2, 2, 0, 2)
+        .uv(ThemeSlot.SCROLLBAR_THUMB, 32, 0, 6, 20)
+    )
+    .buildAndRegister();
+
+// 3. 一键重定向父主题全部非 Sprite 贴图路径（换皮快捷方式）
+// .rebindTextures("etuilib:textures/gui/theme/", "mymod:textures/gui/my_theme/")
+// .rebindAtlas("mymod:textures/gui/flat_atlas_v2.png")
 ```
 
 ### 3.3 资源包 JSON 主题（支持 `F3+T` 热重载）
@@ -142,7 +161,22 @@ UITheme.register(custom);
 {
   "name": "Cyber Amber",
   "parent": "dark",
+  "atlas": "mymod:textures/gui/amber_atlas.png",
+  "atlasSize": [256, 256],
   "panelTint": "#FF5A4028",
+  "metrics": {
+    "panelOverlap": 3,
+    "innerCornerSize": 4,
+    "earPadding": 4,
+    "panelTextShadow": false,
+    "buttonTextShadow": true,
+    "slotHighlightOutset": 4,
+    "scrollbarTrackPadding": 1,
+    "scrollbarThumbWidth": 12,
+    "scrollbarThumbHeight": 15,
+    "inputPadding": 4,
+    "inactiveTabInset": 0
+  },
   "tints": {
     "slot": "#FF3D2B1A",
     "progress_fill": "#FFFFB000",
@@ -150,11 +184,11 @@ UITheme.register(custom);
   },
   "textures": {
     "panel": {
-      "id": "mymod:textures/gui/amber_panel.png",
-      "w": 16,
-      "h": 16,
-      "border": 4,
-      "tiled": false
+      "u": 0,
+      "v": 0,
+      "uW": 16,
+      "vH": 16,
+      "border": 4
     },
     "slot_highlight_front": {
       "sprite": "minecraft:container/slot_highlight_front"
@@ -169,9 +203,10 @@ UITheme.register(custom);
 ```
 
 - **颜色格式**：支持 `#RRGGBB`、`#AARRGGBB`、`0xAARRGGBB`。
+- **顶层图集与重定向**：可配置 `"atlas"` + `"atlasSize": [w, h]`（或 `"atlasW"`/`"atlasH"`），使 `"textures"` 中省略 `"id"` 的切片自动继承该图集；也支持 `"rebindAtlas"` 与 `"rebindTextures": { "from": "...", "to": "..." }`。
 - **`textures` 支持**：
   - 原版/模组 Sprite：`{ "sprite": "namespace:path" }`
-  - 九宫格贴图：`id` + `w`/`h`（或 `texW`/`texH`）+ 可选 `u`/`v`/`uW`/`vH` + `border`（或 `borderLeft`/`borderTop`/`borderRight`/`borderBottom`）+ 可选 `tiled`
+  - 九宫格贴图：`id`（若配置了顶层 `atlas` 可省略）+ `w`/`h`（或 `texW`/`texH`）+ 可选 `u`/`v`/`uW`/`vH` + `border`（或 `borderLeft`/`borderTop`/`borderRight`/`borderBottom`）+ 可选 `tiled`
   - 设为 `null` 可清除父主题的贴图，回退到程序化 3D 倒角绘制。
 - **内置 `ThemeSlot` 常用键名**：
   `panel`、`title_ear`、`tab_active`、`tab_inactive`、`left_tab_active`、`left_tab_inactive`、`left_ear`、`scroll_ear`、`inner_corner_tl/tr/bl/br`、`slot`、`slot_highlight_back/front`、`button`、`button_hover`、`button_disabled`、`icon_button`（及 `_hover` / `_selected` / `_selected_hover` / `_disabled`）、`input`、`input_focus`、`scrollbar_track`、`scrollbar_thumb`、`scrollbar_thumb_disabled`、`progress_track`、`progress_fill`、`slider_track`、`slider_track_hover`、`slider_handle`、`slider_handle_hover`、`checkbox`（及 `_hover` / `_checked` / `_checked_hover`）、`tooltip`。

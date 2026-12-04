@@ -10,11 +10,17 @@ public final class ThemeSlot {
 
     // WindowFrame & ears
     public static final String PANEL = "panel";
+    /** 4-sided base texture from which all 4 directional inactive tabs are automatically derived. */
+    public static final String TAB_INACTIVE_PANEL = "tab_inactive_panel";
     public static final String TITLE_EAR = "title_ear";
     public static final String TAB_ACTIVE = "tab_active";
     public static final String TAB_INACTIVE = "tab_inactive";
+    public static final String BOTTOM_TAB_ACTIVE = "bottom_tab_active";
+    public static final String BOTTOM_TAB_INACTIVE = "bottom_tab_inactive";
     public static final String LEFT_TAB_ACTIVE = "left_tab_active";
     public static final String LEFT_TAB_INACTIVE = "left_tab_inactive";
+    public static final String RIGHT_TAB_ACTIVE = "right_tab_active";
+    public static final String RIGHT_TAB_INACTIVE = "right_tab_inactive";
     public static final String LEFT_EAR = "left_ear";
     public static final String SCROLL_EAR = "scroll_ear";
 

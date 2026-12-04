@@ -30,7 +30,7 @@ import java.util.Set;
  * 2. AbstractContainerScreen.extractContents -> vanilla active container slots & items
  * 3. extractRenderState (post-super, new stratum) -> uiRoot.renderOverlays(...) (SidePanel, Popover, Modal, Tooltips)
  */
-public abstract class ETContainerScreen<T extends ETMenu> extends AbstractContainerScreen<T> {
+public abstract class ETContainerScreen<T extends ETMenu> extends AbstractContainerScreen<T> implements IETUIScreen {
 
     protected UIRoot uiRoot;
 
@@ -43,6 +43,7 @@ public abstract class ETContainerScreen<T extends ETMenu> extends AbstractContai
      */
     protected abstract UIElement buildUI();
 
+    @Override
     public UIRoot uiRoot() {
         return uiRoot;
     }

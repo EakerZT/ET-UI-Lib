@@ -148,6 +148,18 @@ public class UIRoot {
         layoutIfNeeded();
         List<Rect> rects = new java.util.ArrayList<>();
         baseContent.collectOccupiedRects(rects);
+        for (OverlayEntry entry : overlays.entries(OverlayLayer.SIDE_OVERLAY)) {
+            if (entry.content().isVisible()) {
+                int before = rects.size();
+                entry.content().collectOccupiedRects(rects);
+                if (rects.size() == before) {
+                    Rect r = entry.content().globalRect();
+                    if (r.width() > 0 && r.height() > 0) {
+                        rects.add(r);
+                    }
+                }
+            }
+        }
         for (OverlayEntry entry : overlays.entries(OverlayLayer.POPOVER)) {
             Rect r = entry.content().globalRect();
             if (entry.content().isVisible() && r.width() > 0 && r.height() > 0) {
@@ -230,7 +242,10 @@ public class UIRoot {
     }
 
     public void setTheme(UITheme themeOverride) {
-        this.themeOverride = themeOverride;
+        if (this.themeOverride != themeOverride) {
+            this.themeOverride = themeOverride;
+            markLayoutDirty();
+        }
     }
 
     public int screenWidth() {

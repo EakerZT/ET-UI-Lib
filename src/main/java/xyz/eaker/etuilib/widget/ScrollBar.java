@@ -21,7 +21,7 @@ public class ScrollBar extends UIElement {
     public static final int VANILLA_THUMB_HEIGHT = 15;
 
     private final State<Float> progress;
-    private int thumbHeight = VANILLA_THUMB_HEIGHT;
+    private Integer thumbHeightOverride;
 
     public ScrollBar(State<Float> progress) {
         this.progress = progress;
@@ -103,8 +103,16 @@ public class ScrollBar extends UIElement {
     }
 
     public ScrollBar thumbHeight(int thumbHeight) {
-        this.thumbHeight = Math.max(8, thumbHeight);
+        this.thumbHeightOverride = Math.max(4, thumbHeight);
         return this;
+    }
+
+    private xyz.eaker.etuilib.render.UITheme activeTheme() {
+        return root != null ? root.theme() : xyz.eaker.etuilib.render.UITheme.global();
+    }
+
+    private int resolvedThumbHeight(xyz.eaker.etuilib.render.UITheme t) {
+        return thumbHeightOverride != null ? thumbHeightOverride : t.scrollbarThumbHeight();
     }
 
     public State<Float> progressState() {
@@ -138,19 +146,21 @@ public class ScrollBar extends UIElement {
         // Thumb (vanilla 12x15 creative scroller sprite by default, centered in track)
         var t = canvas.theme();
         boolean active = isEffectivelyEnabled();
-        int thumbW = Math.min(VANILLA_THUMB_WIDTH, Math.max(1, globalRect.width() - 2));
+        int trackPad = t.scrollbarTrackPadding();
+        int thumbH = resolvedThumbHeight(t);
+        int thumbW = Math.min(t.scrollbarThumbWidth(), Math.max(1, globalRect.width() - trackPad * 2));
         int thumbX = globalRect.x() + (globalRect.width() - thumbW) / 2;
-        int trackH = Math.max(1, globalRect.height() - 2 - thumbHeight);
-        int thumbY = globalRect.y() + 1 + Math.round(clamp01(progress.get()) * trackH);
+        int trackH = Math.max(1, globalRect.height() - trackPad * 2 - thumbH);
+        int thumbY = globalRect.y() + trackPad + Math.round(clamp01(progress.get()) * trackH);
         String thumbSlot = active
                 ? xyz.eaker.etuilib.render.ThemeSlot.SCROLLBAR_THUMB
                 : xyz.eaker.etuilib.render.ThemeSlot.SCROLLBAR_THUMB_DISABLED;
-        if (!canvas.drawThemed(thumbSlot, thumbX, thumbY, thumbW, thumbHeight)) {
+        if (!canvas.drawThemed(thumbSlot, thumbX, thumbY, thumbW, thumbH)) {
             canvas.drawBevelPanel(
                     thumbX,
                     thumbY,
                     thumbW,
-                    thumbHeight,
+                    thumbH,
                     active ? t.panelBg() : t.buttonDisabledBg(),
                     t.panelLight(), t.panelDark(), t.panelBorder()
             );
@@ -185,8 +195,11 @@ public class ScrollBar extends UIElement {
     }
 
     private void updateFromMouseY(double mouseY) {
-        int usable = Math.max(1, globalRect.height() - thumbHeight);
-        float ratio = (float) ((mouseY - globalRect.y() - thumbHeight / 2.0) / usable);
+        var t = activeTheme();
+        int trackPad = t.scrollbarTrackPadding();
+        int thumbH = resolvedThumbHeight(t);
+        int usable = Math.max(1, globalRect.height() - trackPad * 2 - thumbH);
+        float ratio = (float) ((mouseY - globalRect.y() - trackPad - thumbH / 2.0) / usable);
         progress.set(clamp01(ratio));
     }
 

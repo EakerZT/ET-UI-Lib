@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 /**
  * Immutable texture + tint + semantic color theme for ET-UILib.
@@ -54,6 +55,19 @@ public final class UITheme {
     private final int tooltipText;
     private final int tooltipSubText;
 
+    // Geometry & style metrics
+    private final int panelOverlap;
+    private final int innerCornerSize;
+    private final int earPadding;
+    private final boolean panelTextShadow;
+    private final boolean buttonTextShadow;
+    private final int slotHighlightOutset;
+    private final int scrollbarTrackPadding;
+    private final int scrollbarThumbWidth;
+    private final int scrollbarThumbHeight;
+    private final int inputPadding;
+    private final int inactiveTabInset;
+
     private UITheme(Builder b) {
         this.id = Objects.requireNonNull(b.id, "theme id must not be null");
         this.name = Objects.requireNonNull(b.name, "theme name must not be null");
@@ -88,18 +102,23 @@ public final class UITheme {
         this.tooltipBorder = b.tooltipBorder;
         this.tooltipText = b.tooltipText;
         this.tooltipSubText = b.tooltipSubText;
+        this.panelOverlap = b.panelOverlap;
+        this.innerCornerSize = b.innerCornerSize;
+        this.earPadding = b.earPadding;
+        this.panelTextShadow = b.panelTextShadow;
+        this.buttonTextShadow = b.buttonTextShadow;
+        this.slotHighlightOutset = b.slotHighlightOutset;
+        this.scrollbarTrackPadding = b.scrollbarTrackPadding;
+        this.scrollbarThumbWidth = b.scrollbarThumbWidth;
+        this.scrollbarThumbHeight = b.scrollbarThumbHeight;
+        this.inputPadding = b.inputPadding;
+        this.inactiveTabInset = b.inactiveTabInset;
     }
 
     /** Classic Minecraft light gray 3D bevel style with default procedural-generated textures. */
     public static final UITheme VANILLA = builder("vanilla", "Vanilla")
             .texture(ThemeSlot.PANEL, TextureSpec.nineSlice(TEX_ROOT + "panel.png", 16, 16, 4))
-            .texture(ThemeSlot.TITLE_EAR, TextureSpec.nineSlice(TEX_ROOT + "title_ear.png", 16, 16, 4, 4, 4, 0))
-            .texture(ThemeSlot.TAB_ACTIVE, TextureSpec.nineSlice(TEX_ROOT + "tab_active.png", 22, 22, 4, 4, 4, 0))
-            .texture(ThemeSlot.TAB_INACTIVE, TextureSpec.nineSlice(TEX_ROOT + "tab_inactive.png", 22, 22, 4))
-            .texture(ThemeSlot.LEFT_TAB_ACTIVE, TextureSpec.nineSlice(TEX_ROOT + "left_ear.png", 16, 16, 4, 4, 0, 4))
-            .texture(ThemeSlot.LEFT_TAB_INACTIVE, TextureSpec.nineSlice(TEX_ROOT + "tab_inactive.png", 22, 22, 4))
-            .texture(ThemeSlot.LEFT_EAR, TextureSpec.nineSlice(TEX_ROOT + "left_ear.png", 16, 16, 4, 4, 0, 4))
-            .texture(ThemeSlot.SCROLL_EAR, TextureSpec.nineSlice(TEX_ROOT + "scroll_ear.png", 16, 16, 0, 4, 4, 4))
+            .texture(ThemeSlot.TAB_INACTIVE_PANEL, TextureSpec.nineSlice(TEX_ROOT + "tab_inactive.png", 16, 16, 4))
             .texture(ThemeSlot.INNER_CORNER_TL, TextureSpec.full(TEX_ROOT + "inner_corner_tl.png", 4, 4))
             .texture(ThemeSlot.INNER_CORNER_TR, TextureSpec.full(TEX_ROOT + "inner_corner_tr.png", 4, 4))
             .texture(ThemeSlot.INNER_CORNER_BL, TextureSpec.full(TEX_ROOT + "inner_corner_bl.png", 4, 4))
@@ -267,11 +286,54 @@ public final class UITheme {
     public String name() { return name; }
 
     public TextureSpec texture(String slotKey) {
-        return textures.get(slotKey);
+        TextureSpec direct = textures.get(slotKey);
+        if (direct != null) {
+            return direct;
+        }
+        return deriveDirectionalTexture(slotKey);
+    }
+
+    private TextureSpec deriveDirectionalTexture(String slotKey) {
+        if (slotKey == null) return null;
+        return switch (slotKey) {
+            case ThemeSlot.TITLE_EAR, ThemeSlot.TAB_ACTIVE -> openFrom(ThemeSlot.PANEL, TextureSpec.OpenSide.BOTTOM);
+            case ThemeSlot.BOTTOM_TAB_ACTIVE -> openFrom(ThemeSlot.PANEL, TextureSpec.OpenSide.TOP);
+            case ThemeSlot.LEFT_TAB_ACTIVE, ThemeSlot.LEFT_EAR -> openFrom(ThemeSlot.PANEL, TextureSpec.OpenSide.RIGHT);
+            case ThemeSlot.RIGHT_TAB_ACTIVE, ThemeSlot.SCROLL_EAR -> openFrom(ThemeSlot.PANEL, TextureSpec.OpenSide.LEFT);
+            case ThemeSlot.TAB_INACTIVE -> openFrom(ThemeSlot.TAB_INACTIVE_PANEL, TextureSpec.OpenSide.BOTTOM);
+            case ThemeSlot.BOTTOM_TAB_INACTIVE -> openFrom(ThemeSlot.TAB_INACTIVE_PANEL, TextureSpec.OpenSide.TOP);
+            case ThemeSlot.LEFT_TAB_INACTIVE -> openFrom(ThemeSlot.TAB_INACTIVE_PANEL, TextureSpec.OpenSide.RIGHT);
+            case ThemeSlot.RIGHT_TAB_INACTIVE -> openFrom(ThemeSlot.TAB_INACTIVE_PANEL, TextureSpec.OpenSide.LEFT);
+            default -> null;
+        };
+    }
+
+    private TextureSpec openFrom(String baseSlotKey, TextureSpec.OpenSide side) {
+        TextureSpec base = textures.get(baseSlotKey);
+        return base != null ? base.withOpenSide(side) : null;
     }
 
     public int tint(String slotKey) {
-        return tints.getOrDefault(slotKey, 0xFFFFFFFF);
+        Integer direct = tints.get(slotKey);
+        if (direct != null) {
+            return direct;
+        }
+        if (slotKey != null) {
+            switch (slotKey) {
+                case ThemeSlot.TITLE_EAR, ThemeSlot.TAB_ACTIVE, ThemeSlot.BOTTOM_TAB_ACTIVE,
+                     ThemeSlot.LEFT_TAB_ACTIVE, ThemeSlot.LEFT_EAR,
+                     ThemeSlot.RIGHT_TAB_ACTIVE, ThemeSlot.SCROLL_EAR -> {
+                    return tints.getOrDefault(ThemeSlot.PANEL, 0xFFFFFFFF);
+                }
+                case ThemeSlot.TAB_INACTIVE, ThemeSlot.BOTTOM_TAB_INACTIVE,
+                     ThemeSlot.LEFT_TAB_INACTIVE, ThemeSlot.RIGHT_TAB_INACTIVE -> {
+                    Integer tabTint = tints.get(ThemeSlot.TAB_INACTIVE);
+                    return tabTint != null ? tabTint : tints.getOrDefault(ThemeSlot.TAB_INACTIVE_PANEL, 0xFFFFFFFF);
+                }
+                default -> {}
+            }
+        }
+        return 0xFFFFFFFF;
     }
 
     public Map<String, TextureSpec> textures() { return textures; }
@@ -309,6 +371,20 @@ public final class UITheme {
     public int tooltipText() { return tooltipText; }
     public int tooltipSubText() { return tooltipSubText; }
 
+    // --- Geometry & Style Metrics ---
+
+    public int panelOverlap() { return panelOverlap; }
+    public int innerCornerSize() { return innerCornerSize; }
+    public int earPadding() { return earPadding; }
+    public boolean panelTextShadow() { return panelTextShadow; }
+    public boolean buttonTextShadow() { return buttonTextShadow; }
+    public int slotHighlightOutset() { return slotHighlightOutset; }
+    public int scrollbarTrackPadding() { return scrollbarTrackPadding; }
+    public int scrollbarThumbWidth() { return scrollbarThumbWidth; }
+    public int scrollbarThumbHeight() { return scrollbarThumbHeight; }
+    public int inputPadding() { return inputPadding; }
+    public int inactiveTabInset() { return inactiveTabInset; }
+
     public static final class Builder {
         private final String id;
         private String name;
@@ -344,6 +420,18 @@ public final class UITheme {
         private int tooltipBorder = 0x505000FF;
         private int tooltipText = 0xFFFFFFFF;
         private int tooltipSubText = 0xFFAAAAAA;
+
+        private int panelOverlap = 3;
+        private int innerCornerSize = 4;
+        private int earPadding = 4;
+        private boolean panelTextShadow = false;
+        private boolean buttonTextShadow = true;
+        private int slotHighlightOutset = 4;
+        private int scrollbarTrackPadding = 1;
+        private int scrollbarThumbWidth = 12;
+        private int scrollbarThumbHeight = 15;
+        private int inputPadding = 4;
+        private int inactiveTabInset = 0;
 
         private Builder(String id, String name) {
             this.id = Objects.requireNonNull(id);
@@ -391,6 +479,17 @@ public final class UITheme {
             this.tooltipBorder = parent.tooltipBorder;
             this.tooltipText = parent.tooltipText;
             this.tooltipSubText = parent.tooltipSubText;
+            this.panelOverlap = parent.panelOverlap;
+            this.innerCornerSize = parent.innerCornerSize;
+            this.earPadding = parent.earPadding;
+            this.panelTextShadow = parent.panelTextShadow;
+            this.buttonTextShadow = parent.buttonTextShadow;
+            this.slotHighlightOutset = parent.slotHighlightOutset;
+            this.scrollbarTrackPadding = parent.scrollbarTrackPadding;
+            this.scrollbarThumbWidth = parent.scrollbarThumbWidth;
+            this.scrollbarThumbHeight = parent.scrollbarThumbHeight;
+            this.inputPadding = parent.inputPadding;
+            this.inactiveTabInset = parent.inactiveTabInset;
             return this;
         }
 
@@ -403,6 +502,81 @@ public final class UITheme {
             return this;
         }
 
+        public Builder sprite(String slotKey, String spriteId) {
+            return texture(slotKey, TextureSpec.sprite(spriteId));
+        }
+
+        public Builder fullTexture(String slotKey, String resourceId, int width, int height) {
+            return texture(slotKey, TextureSpec.full(resourceId, width, height));
+        }
+
+        public Builder uvTexture(String slotKey, String resourceId, int texW, int texH, int u, int v, int uW, int vH) {
+            return texture(slotKey, TextureSpec.uv(resourceId, texW, texH, u, v, uW, vH));
+        }
+
+        public Builder nineSlice(String slotKey, String resourceId, int width, int height, int border) {
+            return texture(slotKey, TextureSpec.nineSlice(resourceId, width, height, border));
+        }
+
+        public Builder nineSlice(
+                String slotKey, String resourceId, int width, int height,
+                int borderLeft, int borderTop, int borderRight, int borderBottom
+        ) {
+            return texture(slotKey, TextureSpec.nineSlice(resourceId, width, height, borderLeft, borderTop, borderRight, borderBottom));
+        }
+
+        /**
+         * Configures multiple theme slots from a shared spritesheet / texture atlas without repeating
+         * the atlas resource ID and dimensions.
+         */
+        public Builder atlas(String atlasResourceId, int atlasWidth, int atlasHeight, Consumer<AtlasScope> configurator) {
+            Objects.requireNonNull(atlasResourceId, "atlasResourceId must not be null");
+            Objects.requireNonNull(configurator, "configurator must not be null");
+            configurator.accept(new AtlasScope(this, atlasResourceId, atlasWidth, atlasHeight));
+            return this;
+        }
+
+        /**
+         * Rewrites the resource path prefix of all currently configured non-sprite textures
+         * (e.g. from {@code "etuilib:textures/gui/theme/"} to {@code "mymod:textures/gui/theme/"}).
+         */
+        public Builder rebindTextures(String fromPrefix, String toPrefix) {
+            Objects.requireNonNull(fromPrefix, "fromPrefix must not be null");
+            Objects.requireNonNull(toPrefix, "toPrefix must not be null");
+            for (Map.Entry<String, TextureSpec> entry : this.textures.entrySet()) {
+                TextureSpec spec = entry.getValue();
+                if (spec != null && spec.mode() != TextureSpec.Mode.SPRITE && spec.resourceId().startsWith(fromPrefix)) {
+                    String nextId = toPrefix + spec.resourceId().substring(fromPrefix.length());
+                    entry.setValue(withResourceId(spec, nextId));
+                }
+            }
+            return this;
+        }
+
+        /**
+         * Replaces the texture resource ID of all non-sprite textures (useful when reskinning an atlas-based parent theme).
+         */
+        public Builder rebindAtlas(String newAtlasResourceId) {
+            Objects.requireNonNull(newAtlasResourceId, "newAtlasResourceId must not be null");
+            for (Map.Entry<String, TextureSpec> entry : this.textures.entrySet()) {
+                TextureSpec spec = entry.getValue();
+                if (spec != null && spec.mode() != TextureSpec.Mode.SPRITE) {
+                    entry.setValue(withResourceId(spec, newAtlasResourceId));
+                }
+            }
+            return this;
+        }
+
+        private static TextureSpec withResourceId(TextureSpec spec, String resourceId) {
+            return new TextureSpec(
+                    spec.mode(), resourceId,
+                    spec.textureWidth(), spec.textureHeight(),
+                    spec.u(), spec.v(), spec.uWidth(), spec.vHeight(),
+                    spec.borderLeft(), spec.borderTop(), spec.borderRight(), spec.borderBottom(),
+                    spec.tiled()
+            );
+        }
+
         public Builder clearTextures() {
             this.textures.clear();
             return this;
@@ -413,13 +587,15 @@ public final class UITheme {
             return this;
         }
 
-        /** Applies one unified tint across panel, ears, active tab, and all 4 inner corner patches. */
+        /** Applies one unified tint across panel, ears, active tabs, and all 4 inner corner patches. */
         public Builder tintPanelGroup(int argb) {
             tint(ThemeSlot.PANEL, argb);
             tint(ThemeSlot.TITLE_EAR, argb);
             tint(ThemeSlot.TAB_ACTIVE, argb);
+            tint(ThemeSlot.BOTTOM_TAB_ACTIVE, argb);
             tint(ThemeSlot.LEFT_TAB_ACTIVE, argb);
             tint(ThemeSlot.LEFT_EAR, argb);
+            tint(ThemeSlot.RIGHT_TAB_ACTIVE, argb);
             tint(ThemeSlot.SCROLL_EAR, argb);
             tint(ThemeSlot.INNER_CORNER_TL, argb);
             tint(ThemeSlot.INNER_CORNER_TR, argb);
@@ -521,8 +697,157 @@ public final class UITheme {
             return this;
         }
 
+        public Builder panelOverlap(int panelOverlap) {
+            this.panelOverlap = Math.max(0, panelOverlap);
+            return this;
+        }
+
+        public Builder innerCornerSize(int innerCornerSize) {
+            this.innerCornerSize = Math.max(0, innerCornerSize);
+            return this;
+        }
+
+        public Builder earPadding(int earPadding) {
+            this.earPadding = Math.max(0, earPadding);
+            return this;
+        }
+
+        public Builder panelMetrics(int panelOverlap, int innerCornerSize, int earPadding) {
+            return panelOverlap(panelOverlap).innerCornerSize(innerCornerSize).earPadding(earPadding);
+        }
+
+        public Builder panelTextShadow(boolean panelTextShadow) {
+            this.panelTextShadow = panelTextShadow;
+            return this;
+        }
+
+        public Builder buttonTextShadow(boolean buttonTextShadow) {
+            this.buttonTextShadow = buttonTextShadow;
+            return this;
+        }
+
+        public Builder textShadows(boolean panelTextShadow, boolean buttonTextShadow) {
+            this.panelTextShadow = panelTextShadow;
+            this.buttonTextShadow = buttonTextShadow;
+            return this;
+        }
+
+        public Builder slotHighlightOutset(int slotHighlightOutset) {
+            this.slotHighlightOutset = Math.max(0, slotHighlightOutset);
+            return this;
+        }
+
+        public Builder scrollbarTrackPadding(int scrollbarTrackPadding) {
+            this.scrollbarTrackPadding = Math.max(0, scrollbarTrackPadding);
+            return this;
+        }
+
+        public Builder scrollbarThumbSize(int width, int height) {
+            this.scrollbarThumbWidth = Math.max(1, width);
+            this.scrollbarThumbHeight = Math.max(4, height);
+            return this;
+        }
+
+        public Builder scrollbarMetrics(int trackPadding, int thumbWidth, int thumbHeight) {
+            return scrollbarTrackPadding(trackPadding).scrollbarThumbSize(thumbWidth, thumbHeight);
+        }
+
+        public Builder inputPadding(int inputPadding) {
+            this.inputPadding = Math.max(0, inputPadding);
+            return this;
+        }
+
+        /** Shrinks inactive tabs inward from their outer edge by this many pixels (e.g. 2 for vanilla-style shorter unselected tabs). */
+        public Builder inactiveTabInset(int inactiveTabInset) {
+            this.inactiveTabInset = Math.max(0, inactiveTabInset);
+            return this;
+        }
+
+        public Builder metricByName(String key, int value) {
+            if (key == null) return this;
+            switch (key) {
+                case "panelOverlap" -> panelOverlap(value);
+                case "innerCornerSize" -> innerCornerSize(value);
+                case "earPadding" -> earPadding(value);
+                case "slotHighlightOutset" -> slotHighlightOutset(value);
+                case "scrollbarTrackPadding" -> scrollbarTrackPadding(value);
+                case "scrollbarThumbWidth" -> this.scrollbarThumbWidth = Math.max(1, value);
+                case "scrollbarThumbHeight" -> this.scrollbarThumbHeight = Math.max(4, value);
+                case "inputPadding" -> inputPadding(value);
+                case "inactiveTabInset" -> inactiveTabInset(value);
+                default -> {}
+            }
+            return this;
+        }
+
+        public Builder flagByName(String key, boolean value) {
+            if (key == null) return this;
+            switch (key) {
+                case "panelTextShadow" -> panelTextShadow(value);
+                case "buttonTextShadow" -> buttonTextShadow(value);
+                default -> {}
+            }
+            return this;
+        }
+
         public UITheme build() {
             return new UITheme(this);
+        }
+
+        /** Builds and immediately registers this theme in {@link UITheme#register(UITheme)}. */
+        public UITheme buildAndRegister() {
+            UITheme theme = build();
+            UITheme.register(theme);
+            return theme;
+        }
+    }
+
+    /**
+     * Scoped helper passed to {@link Builder#atlas(String, int, int, Consumer)} for declaring
+     * UV and 9-slice regions from a single spritesheet.
+     */
+    public static final class AtlasScope {
+        private final Builder builder;
+        private final String atlasId;
+        private final int atlasW;
+        private final int atlasH;
+
+        private AtlasScope(Builder builder, String atlasId, int atlasW, int atlasH) {
+            this.builder = builder;
+            this.atlasId = atlasId;
+            this.atlasW = atlasW;
+            this.atlasH = atlasH;
+        }
+
+        public AtlasScope uv(String slotKey, int u, int v, int uW, int vH) {
+            builder.texture(slotKey, TextureSpec.uv(atlasId, atlasW, atlasH, u, v, uW, vH));
+            return this;
+        }
+
+        public AtlasScope nineSlice(String slotKey, int u, int v, int uW, int vH, int border) {
+            return nineSlice(slotKey, u, v, uW, vH, border, border, border, border);
+        }
+
+        public AtlasScope nineSlice(
+                String slotKey, int u, int v, int uW, int vH,
+                int borderLeft, int borderTop, int borderRight, int borderBottom
+        ) {
+            builder.texture(slotKey, TextureSpec.nineSlice(
+                    atlasId, atlasW, atlasH, u, v, uW, vH,
+                    borderLeft, borderTop, borderRight, borderBottom, false
+            ));
+            return this;
+        }
+
+        public AtlasScope nineSliceTiled(
+                String slotKey, int u, int v, int uW, int vH,
+                int borderLeft, int borderTop, int borderRight, int borderBottom
+        ) {
+            builder.texture(slotKey, TextureSpec.nineSlice(
+                    atlasId, atlasW, atlasH, u, v, uW, vH,
+                    borderLeft, borderTop, borderRight, borderBottom, true
+            ));
+            return this;
         }
     }
 }

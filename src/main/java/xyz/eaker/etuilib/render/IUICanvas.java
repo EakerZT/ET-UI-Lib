@@ -97,6 +97,80 @@ public interface IUICanvas {
         );
     }
 
+    int CORNER_TL_TOP = 1;
+    int CORNER_TL_LEFT = 1 << 1;
+    int CORNER_TR_TOP = 1 << 2;
+    int CORNER_TR_RIGHT = 1 << 3;
+    int CORNER_BL_BOTTOM = 1 << 4;
+    int CORNER_BL_LEFT = 1 << 5;
+    int CORNER_BR_BOTTOM = 1 << 6;
+    int CORNER_BR_RIGHT = 1 << 7;
+
+    /**
+     * Draws {@link ThemeSlot#PANEL} while replacing any single-axis flush-fused outer corner
+     * (indicated by {@code straightCornerMask}) with the corresponding straight-edge 9-slice
+     * region so that protruding flush ears/tabs do not expose rounded 4x4 outer corner bevels.
+     */
+    default void drawStandardPanel(int x, int y, int width, int height, int extraTintArgb, int straightCornerMask) {
+        drawStandardPanel(x, y, width, height, extraTintArgb);
+        if (straightCornerMask == 0 || width <= 0 || height <= 0) {
+            return;
+        }
+        UITheme t = theme();
+        TextureSpec spec = t.texture(ThemeSlot.PANEL);
+        if (spec == null || spec.mode() != TextureSpec.Mode.NINE_SLICE) {
+            return;
+        }
+        int bl = Math.min(spec.borderLeft(), width);
+        int br = Math.min(spec.borderRight(), Math.max(0, width - bl));
+        int bt = Math.min(spec.borderTop(), height);
+        int bb = Math.min(spec.borderBottom(), Math.max(0, height - bt));
+        int centerW = spec.uWidth() - spec.borderLeft() - spec.borderRight();
+        int centerH = spec.vHeight() - spec.borderTop() - spec.borderBottom();
+        if (centerW <= 0 || centerH <= 0) {
+            return;
+        }
+        int finalTint = TextureSpec.multiplyArgb(t.tint(ThemeSlot.PANEL), extraTintArgb);
+        int uRight = spec.uWidth() - spec.borderRight();
+        int vBottom = spec.vHeight() - spec.borderBottom();
+
+        // Top-left corner
+        boolean tlTop = (straightCornerMask & CORNER_TL_TOP) != 0;
+        boolean tlLeft = (straightCornerMask & CORNER_TL_LEFT) != 0;
+        if (tlTop && !tlLeft && bl > 0 && bt > 0) {
+            drawTextureRegion(spec, x, y, bl, bt, spec.borderLeft(), 0, Math.min(bl, centerW), bt, finalTint);
+        } else if (tlLeft && !tlTop && bl > 0 && bt > 0) {
+            drawTextureRegion(spec, x, y, bl, bt, 0, spec.borderTop(), bl, Math.min(bt, centerH), finalTint);
+        }
+
+        // Top-right corner
+        boolean trTop = (straightCornerMask & CORNER_TR_TOP) != 0;
+        boolean trRight = (straightCornerMask & CORNER_TR_RIGHT) != 0;
+        if (trTop && !trRight && br > 0 && bt > 0) {
+            drawTextureRegion(spec, x + width - br, y, br, bt, spec.borderLeft(), 0, Math.min(br, centerW), bt, finalTint);
+        } else if (trRight && !trTop && br > 0 && bt > 0) {
+            drawTextureRegion(spec, x + width - br, y, br, bt, uRight, spec.borderTop(), br, Math.min(bt, centerH), finalTint);
+        }
+
+        // Bottom-left corner
+        boolean blBottom = (straightCornerMask & CORNER_BL_BOTTOM) != 0;
+        boolean blLeft = (straightCornerMask & CORNER_BL_LEFT) != 0;
+        if (blBottom && !blLeft && bl > 0 && bb > 0) {
+            drawTextureRegion(spec, x, y + height - bb, bl, bb, spec.borderLeft(), vBottom, Math.min(bl, centerW), bb, finalTint);
+        } else if (blLeft && !blBottom && bl > 0 && bb > 0) {
+            drawTextureRegion(spec, x, y + height - bb, bl, bb, 0, spec.borderTop(), bl, Math.min(bb, centerH), finalTint);
+        }
+
+        // Bottom-right corner
+        boolean brBottom = (straightCornerMask & CORNER_BR_BOTTOM) != 0;
+        boolean brRight = (straightCornerMask & CORNER_BR_RIGHT) != 0;
+        if (brBottom && !brRight && br > 0 && bb > 0) {
+            drawTextureRegion(spec, x + width - br, y + height - bb, br, bb, spec.borderLeft(), vBottom, Math.min(br, centerW), bb, finalTint);
+        } else if (brRight && !brBottom && br > 0 && bb > 0) {
+            drawTextureRegion(spec, x + width - br, y + height - bb, br, bb, uRight, spec.borderTop(), br, Math.min(bb, centerH), finalTint);
+        }
+    }
+
     default void drawSlotBackground(int x, int y, int width, int height) {
         drawSlotBackground(x, y, width, height, 0xFFFFFFFF);
     }
@@ -115,38 +189,48 @@ public interface IUICanvas {
     }
 
     /**
-     * Draws a 4x4 L-shaped inner corner junction patch (1px border + 2px bevel) where an ear/tab meets the main panel edge.
+     * Draws an L-shaped inner corner junction patch (sized by {@link UITheme#innerCornerSize()})
+     * where an ear/tab meets the main panel edge. No-op when {@code innerCornerSize <= 0}.
      */
     default void drawInnerCorner(String cornerSlotKey, int x, int y, int extraTintArgb) {
-        if (drawThemed(cornerSlotKey, x, y, 4, 4, extraTintArgb)) {
+        UITheme t = theme();
+        int size = t.innerCornerSize();
+        if (size <= 0) {
             return;
         }
-        UITheme t = theme();
+        if (drawThemed(cornerSlotKey, x, y, size, size, extraTintArgb)) {
+            return;
+        }
         int bg = TextureSpec.multiplyArgb(t.panelBg(), extraTintArgb);
         int light = TextureSpec.multiplyArgb(t.panelLight(), extraTintArgb);
         int dark = TextureSpec.multiplyArgb(t.panelDark(), extraTintArgb);
         int border = t.panelBorder();
-        fillRect(x, y, 4, 4, bg);
+        fillRect(x, y, size, size, bg);
+        if (size < 2) {
+            fillRect(x, y, 1, 1, border);
+            return;
+        }
+        int bevel = Math.max(1, size - 2);
         switch (cornerSlotKey) {
             case ThemeSlot.INNER_CORNER_TL -> {
                 fillRect(x, y, 1, 1, border);
-                fillRect(x + 1, y, 2, 1, light);
-                fillRect(x, y + 1, 3, 2, light);
+                fillRect(x + 1, y, bevel, 1, light);
+                fillRect(x, y + 1, bevel + 1, bevel, light);
             }
             case ThemeSlot.INNER_CORNER_TR -> {
-                fillRect(x + 3, y, 1, 1, border);
-                fillRect(x + 1, y, 2, 1, dark);
-                fillRect(x + 3, y + 1, 1, 2, light);
+                fillRect(x + size - 1, y, 1, 1, border);
+                fillRect(x + 1, y, bevel, 1, dark);
+                fillRect(x + size - 1, y + 1, 1, bevel, light);
             }
             case ThemeSlot.INNER_CORNER_BR -> {
-                fillRect(x + 3, y + 3, 1, 1, border);
-                fillRect(x + 1, y + 1, 3, 2, dark);
-                fillRect(x + 1, y + 3, 2, 1, dark);
+                fillRect(x + size - 1, y + size - 1, 1, 1, border);
+                fillRect(x + 1, y + 1, bevel + 1, bevel, dark);
+                fillRect(x + 1, y + size - 1, bevel, 1, dark);
             }
             case ThemeSlot.INNER_CORNER_BL -> {
-                fillRect(x, y + 3, 1, 1, border);
-                fillRect(x, y + 1, 1, 2, dark);
-                fillRect(x + 1, y + 3, 2, 1, light);
+                fillRect(x, y + size - 1, 1, 1, border);
+                fillRect(x, y + 1, 1, bevel, dark);
+                fillRect(x + 1, y + size - 1, bevel, 1, light);
             }
             default -> {}
         }

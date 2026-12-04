@@ -44,9 +44,27 @@ class ThemeAndSeamTest {
 
     @Test
     void builtinThemesBindTexturesInheritAndSupportMultiplicativeTintAndCustomKeys() {
-        assertEquals(39, UITheme.VANILLA.textures().size());
-        assertEquals(39, UITheme.DARK.textures().size());
-        assertEquals(39, UITheme.ENDLESS_TECH.textures().size());
+        assertEquals(33, UITheme.VANILLA.textures().size());
+        assertEquals(33, UITheme.DARK.textures().size());
+        assertEquals(33, UITheme.ENDLESS_TECH.textures().size());
+
+        // Directional active tabs/ears derive from 16x16 PANEL; directional inactive tabs derive from 16x16 TAB_INACTIVE_PANEL
+        assertEquals("etuilib:textures/gui/theme/panel.png", UITheme.VANILLA.texture(ThemeSlot.TAB_ACTIVE).resourceId());
+        assertEquals(16, UITheme.VANILLA.texture(ThemeSlot.TAB_ACTIVE).textureWidth());
+        assertEquals(0, UITheme.VANILLA.texture(ThemeSlot.TAB_ACTIVE).borderBottom());
+        assertEquals(12, UITheme.VANILLA.texture(ThemeSlot.TAB_ACTIVE).vHeight());
+        assertEquals(0, UITheme.VANILLA.texture(ThemeSlot.BOTTOM_TAB_ACTIVE).borderTop());
+        assertEquals(4, UITheme.VANILLA.texture(ThemeSlot.BOTTOM_TAB_ACTIVE).v());
+        assertEquals(0, UITheme.VANILLA.texture(ThemeSlot.LEFT_EAR).borderRight());
+        assertEquals(12, UITheme.VANILLA.texture(ThemeSlot.LEFT_EAR).uWidth());
+        assertEquals(0, UITheme.VANILLA.texture(ThemeSlot.SCROLL_EAR).borderLeft());
+        assertEquals(4, UITheme.VANILLA.texture(ThemeSlot.SCROLL_EAR).u());
+        assertEquals("etuilib:textures/gui/theme/tab_inactive.png", UITheme.VANILLA.texture(ThemeSlot.TAB_INACTIVE).resourceId());
+        assertEquals(16, UITheme.VANILLA.texture(ThemeSlot.TAB_INACTIVE).textureWidth());
+        assertEquals(0, UITheme.VANILLA.texture(ThemeSlot.TAB_INACTIVE).borderBottom());
+        assertEquals(0, UITheme.VANILLA.texture(ThemeSlot.LEFT_TAB_INACTIVE).borderRight());
+        assertEquals(0, UITheme.VANILLA.texture(ThemeSlot.BOTTOM_TAB_INACTIVE).borderTop());
+        assertEquals(0, UITheme.VANILLA.texture(ThemeSlot.RIGHT_TAB_INACTIVE).borderLeft());
 
         assertEquals(TextureSpec.Mode.UV, UITheme.VANILLA.texture(ThemeSlot.SCROLLBAR_THUMB).mode());
         assertEquals("etuilib:textures/gui/theme/scrollbar_thumb.png", UITheme.VANILLA.texture(ThemeSlot.SCROLLBAR_THUMB).resourceId());
@@ -166,13 +184,19 @@ class ThemeAndSeamTest {
         List<DrawCall> calls = new ArrayList<>();
         root.renderBase(recordingCanvas(UITheme.DARK, calls));
 
-        long leftEarCalls = calls.stream().filter(c -> c.resourceId().endsWith("left_ear.png")).count();
+        long leftEarCalls = calls.stream()
+                .filter(c -> c.resourceId().endsWith("panel.png") && c.w() == topLeftEar.globalRect().width() && c.h() == topLeftEar.globalRect().height())
+                .count();
         long tlCount = calls.stream().filter(c -> c.resourceId().endsWith("inner_corner_tl.png")).count();
         long blCount = calls.stream().filter(c -> c.resourceId().endsWith("inner_corner_bl.png")).count();
+        long straightCornerCalls = calls.stream()
+                .filter(c -> c.resourceId().endsWith("panel.png") && c.w() == 4 && c.h() == 4)
+                .count();
 
         assertEquals(2, leftEarCalls);
         assertEquals(1, tlCount, "Bottom-left ear (inset top) should emit 1 TL inner corner");
         assertEquals(1, blCount, "Top-left ear (inset bottom) should emit 1 BL inner corner");
+        assertEquals(2, straightCornerCalls, "Flush top-left and bottom-left ears should replace 4x4 outer corners with straight edges");
     }
 
     @Test
@@ -206,14 +230,124 @@ class ThemeAndSeamTest {
         List<DrawCall> calls = new ArrayList<>();
         root.renderBase(recordingCanvas(UITheme.VANILLA, calls));
 
-        long activeCalls = calls.stream().filter(c -> c.resourceId().endsWith("left_ear.png")).count();
-        long inactiveCalls = calls.stream().filter(c -> c.resourceId().endsWith("tab_inactive.png")).count();
+        long activeCalls = calls.stream()
+                .filter(c -> c.resourceId().endsWith("panel.png") && c.w() == 36 && c.h() == 32)
+                .count();
+        long inactiveCalls = calls.stream()
+                .filter(c -> c.resourceId().endsWith("tab_inactive.png") && c.w() == 36 && c.h() == 32)
+                .count();
         long tlCount = calls.stream().filter(c -> c.resourceId().endsWith("inner_corner_tl.png")).count();
         long blCount = calls.stream().filter(c -> c.resourceId().endsWith("inner_corner_bl.png")).count();
 
         assertEquals(1, activeCalls);
         assertEquals(1, inactiveCalls);
+        assertEquals(0, UITheme.VANILLA.texture(ThemeSlot.TAB_INACTIVE).borderBottom());
+        assertEquals(0, UITheme.VANILLA.texture(ThemeSlot.LEFT_TAB_INACTIVE).borderRight());
         assertEquals(1, tlCount, "Inset active left tab should emit TL inner corner");
         assertEquals(1, blCount, "Inset active left tab should emit BL inner corner");
+    }
+
+    @Test
+    void flushLeftEarMeetingFlushTopTabEmitsConcaveInnerCornerAndRespectsInactiveTabInset() {
+        DynamicTabController topTabs = new DynamicTabController(
+                new TabEntry("craft", "Craft", IDrawable.solid(0xFF00FF00), () -> new UIElement()),
+                new TabEntry("smelt", "Smelt", IDrawable.solid(0xFFFF0000), () -> new UIElement())
+        );
+        topTabs.select("craft");
+        UIElement leftEar = UI.leftEar(new UIElement().size(18, 36));
+
+        WindowFrame window = UI.window(w -> w
+                .body(new UIElement().size(180, 140))
+                .tabAlign(xyz.eaker.etuilib.core.Align.START)
+                .tabSize(24, 24)
+                .topRightTabs(topTabs)
+                .addLeftEar(leftEar, 0)
+        );
+
+        UITheme insetTheme = UITheme.builder("test:inset_tabs", "Inset Tabs")
+                .parent(UITheme.VANILLA)
+                .inactiveTabInset(2)
+                .build();
+
+        UIRoot root = new UIRoot(window);
+        root.setTheme(insetTheme);
+        root.resize(400, 300);
+        root.layoutIfNeeded();
+
+        Rect panel = window.mainPanelRect();
+        List<DrawCall> calls = new ArrayList<>();
+        root.renderBase(recordingCanvas(insetTheme, calls));
+
+        // Cross-attachment junction at (panel.x(), panel.y()) must emit exactly 1 INNER_CORNER_TL
+        long tlAtCorner = calls.stream()
+                .filter(c -> c.resourceId().endsWith("inner_corner_tl.png") && c.x() == panel.x() && c.y() == panel.y())
+                .count();
+        assertEquals(1, tlAtCorner, "Flush left ear meeting flush top tab must emit INNER_CORNER_TL once at (panel.x, panel.y)");
+
+        // Inactive tab must be shrunk inward by inactiveTabInset=2 (24 -> 22 height)
+        boolean foundInsetInactive = calls.stream()
+                .anyMatch(c -> c.resourceId().endsWith("tab_inactive.png") && c.w() == 24 && c.h() == 22);
+        assertTrue(foundInsetInactive, "Inactive top tab should be inset by 2px according to theme.inactiveTabInset()");
+    }
+
+    @Test
+    void themeMetricsAndBuilderAtlasHelpersDriveWindowAndWidgetGeometry() {
+        UITheme flat = UITheme.builder("test:flat", "Flat")
+                .parent(UITheme.DARK)
+                .panelMetrics(1, 0, 2)
+                .textShadows(true, false)
+                .slotHighlightOutset(2)
+                .scrollbarMetrics(2, 6, 20)
+                .inputPadding(6)
+                .atlas("mymod:textures/gui/flat_atlas.png", 128, 128, a -> a
+                        .nineSlice(ThemeSlot.PANEL, 0, 0, 16, 16, 2)
+                        .nineSlice(ThemeSlot.LEFT_EAR, 16, 0, 16, 16, 2, 2, 0, 2)
+                        .uv(ThemeSlot.SCROLLBAR_THUMB, 32, 0, 6, 20))
+                .build();
+
+        assertEquals(1, flat.panelOverlap());
+        assertEquals(0, flat.innerCornerSize());
+        assertEquals(2, flat.earPadding());
+        assertTrue(flat.panelTextShadow());
+        assertFalse(flat.buttonTextShadow());
+        assertEquals(2, flat.slotHighlightOutset());
+        assertEquals(2, flat.scrollbarTrackPadding());
+        assertEquals(6, flat.scrollbarThumbWidth());
+        assertEquals(20, flat.scrollbarThumbHeight());
+        assertEquals(6, flat.inputPadding());
+
+        TextureSpec panelSpec = flat.texture(ThemeSlot.PANEL);
+        assertEquals("mymod:textures/gui/flat_atlas.png", panelSpec.resourceId());
+        assertEquals(128, panelSpec.textureWidth());
+        assertEquals(2, panelSpec.borderLeft());
+
+        // Rebind helpers preserve UV/9-slice geometry while rewriting texture paths
+        UITheme reskinned = UITheme.builder("test:reskin", "Reskin")
+                .parent(UITheme.VANILLA)
+                .rebindTextures("etuilib:textures/gui/theme/", "mymod:textures/gui/custom/")
+                .build();
+        assertEquals("mymod:textures/gui/custom/panel.png", reskinned.texture(ThemeSlot.PANEL).resourceId());
+        // Native sprites are not rewritten by rebindTextures
+        assertEquals("minecraft:container/slot_highlight_front", reskinned.texture(ThemeSlot.SLOT_HIGHLIGHT_FRONT).resourceId());
+
+        // WindowFrame respects panelOverlap=1, innerCornerSize=0 (no inner corner draws), earPadding=2
+        UIElement leftEar = UI.leftEar(new UIElement().size(18, 20));
+        WindowFrame window = UI.window(w -> w
+                .body(new UIElement().size(160, 120))
+                .addLeftEar(leftEar, 10)
+        );
+        UIRoot root = new UIRoot(window);
+        root.setTheme(flat);
+        root.resize(400, 300);
+        root.layoutIfNeeded();
+
+        Rect panel = window.mainPanelRect();
+        assertEquals(18 + 2 * 2, leftEar.globalRect().width());
+        assertEquals(panel.x() - leftEar.globalRect().width() + 1, leftEar.globalRect().x());
+
+        List<DrawCall> calls = new ArrayList<>();
+        root.renderBase(recordingCanvas(flat, calls));
+        assertTrue(calls.stream().noneMatch(c -> c.resourceId().contains("inner_corner")),
+                "innerCornerSize=0 should suppress all inner corner patch draws");
     }
 }

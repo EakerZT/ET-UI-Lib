@@ -142,9 +142,14 @@ public abstract class AbstractSlotWidget extends UIElement implements IResourceH
         Rect inner = innerRect();
         boolean hovered = highlightOnHover && isEffectivelyEnabled() && root != null && root.hoveredElement() == this;
         boolean useVanillaSprite = vanillaDualHighlight && inner.width() == 16 && inner.height() == 16;
+        int outset = canvas.theme().slotHighlightOutset();
+        int hlX = inner.x() - outset;
+        int hlY = inner.y() - outset;
+        int hlW = inner.width() + outset * 2;
+        int hlH = inner.height() + outset * 2;
 
         if (hovered && useVanillaSprite) {
-            canvas.drawThemed(ThemeSlot.SLOT_HIGHLIGHT_BACK, inner.x() - 4, inner.y() - 4, 24, 24);
+            canvas.drawThemed(ThemeSlot.SLOT_HIGHLIGHT_BACK, hlX, hlY, hlW, hlH);
         }
 
         if (hintOverlay != null && (hintMode == HintMode.ALWAYS || isSlotEmpty())) {
@@ -154,7 +159,7 @@ public abstract class AbstractSlotWidget extends UIElement implements IResourceH
         onRenderContent(canvas, inner);
 
         if (hovered) {
-            if (!useVanillaSprite || !canvas.drawThemed(ThemeSlot.SLOT_HIGHLIGHT_FRONT, inner.x() - 4, inner.y() - 4, 24, 24)) {
+            if (!useVanillaSprite || !canvas.drawThemed(ThemeSlot.SLOT_HIGHLIGHT_FRONT, hlX, hlY, hlW, hlH)) {
                 canvas.fillRect(inner.x(), inner.y(), inner.width(), inner.height(), hoverHighlightColor);
             }
         }

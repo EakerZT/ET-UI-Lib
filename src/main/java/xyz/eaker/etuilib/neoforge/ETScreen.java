@@ -16,7 +16,7 @@ import xyz.eaker.etuilib.core.UIRoot;
  * Standalone MC 26.1 Screen (without container inventory) hosting an ETUILib UIRoot.
  * Useful for configuration screens, machine settings, and built-in recipe/guide viewers.
  */
-public abstract class ETScreen extends Screen {
+public abstract class ETScreen extends Screen implements IETUIScreen {
 
     protected UIRoot uiRoot;
 
@@ -26,6 +26,7 @@ public abstract class ETScreen extends Screen {
 
     protected abstract UIElement buildUI();
 
+    @Override
     public UIRoot uiRoot() {
         return uiRoot;
     }

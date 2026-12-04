@@ -33,6 +33,7 @@ public class Button extends UIElement {
     private Integer iconHeight;
     private IDrawable hoverOverlay;
     private Integer textColor;
+    private Boolean textShadowOverride;
     private Integer bgColor;
     private Integer hoverBgColor;
     private Integer selectedBgColor;
@@ -51,6 +52,11 @@ public class Button extends UIElement {
         this.style = Style.TEXT;
         this.textSupplier = () -> text;
         height(18);
+    }
+
+    public Button textShadow(boolean shadow) {
+        this.textShadowOverride = shadow;
+        return this;
     }
 
     public static Button ofRich(Object component) {
@@ -313,18 +319,19 @@ public class Button extends UIElement {
         if (content != null) {
             int tc = textColor != null ? textColor : t.buttonText();
             int finalColor = active ? tc : t.buttonDisabledText();
+            boolean drawShadow = textShadowOverride != null ? textShadowOverride : t.buttonTextShadow();
             if (content instanceof String text) {
                 if (!text.isEmpty()) {
                     int tw = canvas.measureTextWidth(text);
                     int tx = globalRect.x() + (globalRect.width() - tw) / 2;
                     int ty = globalRect.y() + (globalRect.height() - canvas.fontHeight()) / 2;
-                    canvas.drawText(text, tx, ty, finalColor, true);
+                    canvas.drawText(text, tx, ty, finalColor, drawShadow);
                 }
             } else {
                 int tw = canvas.measureRichTextWidth(content);
                 int tx = globalRect.x() + (globalRect.width() - tw) / 2;
                 int ty = globalRect.y() + (globalRect.height() - canvas.fontHeight()) / 2;
-                canvas.drawRichText(content, tx, ty, finalColor, true);
+                canvas.drawRichText(content, tx, ty, finalColor, drawShadow);
             }
         }
     }

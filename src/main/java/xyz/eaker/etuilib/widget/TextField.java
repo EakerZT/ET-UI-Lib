@@ -45,7 +45,9 @@ public class TextField extends UIElement {
     private static final int MOD_CONTROL = 2;
     private static final int MOD_SUPER = 8; // macOS Command key
 
-    private static final int INNER_PAD_X = 4;
+    private int resolvedInnerPadX() {
+        return (root != null ? root.theme() : xyz.eaker.etuilib.render.UITheme.global()).inputPadding();
+    }
 
     private final State<String> textState;
     private Predicate<String> validator = s -> true;
@@ -199,8 +201,9 @@ public class TextField extends UIElement {
         String display = showingPlaceholder ? placeholder : text;
         int color = showingPlaceholder ? t.inputPlaceholder() : t.inputText();
 
-        int innerX = globalRect.x() + INNER_PAD_X;
-        int innerW = Math.max(0, globalRect.width() - INNER_PAD_X * 2);
+        int padX = t.inputPadding();
+        int innerX = globalRect.x() + padX;
+        int innerW = Math.max(0, globalRect.width() - padX * 2);
         int drawX = innerX - (showingPlaceholder ? 0 : scrollX);
         int drawY = globalRect.y() + Math.max(1, (globalRect.height() - canvas.fontHeight()) / 2);
 
@@ -439,7 +442,7 @@ public class TextField extends UIElement {
     private int resolveCharIndexAtX(double mouseX) {
         String text = safeText();
         if (text.isEmpty()) return 0;
-        double relX = mouseX - (globalRect.x() + INNER_PAD_X) + scrollX;
+        double relX = mouseX - (globalRect.x() + resolvedInnerPadX()) + scrollX;
         if (relX <= 0) return 0;
 
         int prevW = 0;
@@ -454,7 +457,7 @@ public class TextField extends UIElement {
     }
 
     private void ensureCaretVisible(String text) {
-        int innerW = Math.max(0, globalRect.width() - INNER_PAD_X * 2);
+        int innerW = Math.max(0, globalRect.width() - resolvedInnerPadX() * 2);
         if (innerW <= 0) return;
         int totalW = measureWidth(text);
         if (totalW <= innerW) {

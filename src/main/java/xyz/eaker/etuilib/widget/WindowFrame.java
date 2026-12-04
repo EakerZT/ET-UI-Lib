@@ -9,6 +9,7 @@ import xyz.eaker.etuilib.core.IUIEvent;
 import xyz.eaker.etuilib.render.IDrawable;
 import xyz.eaker.etuilib.render.ThemeSlot;
 import xyz.eaker.etuilib.render.IUICanvas;
+import xyz.eaker.etuilib.render.UITheme;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,8 +24,17 @@ import java.util.Objects;
  */
 public class WindowFrame extends UIElement {
 
-    private static final int OVERLAP = 3;
-    private static final int CORNER_SIZE = 4;
+    private UITheme activeTheme() {
+        return root != null ? root.theme() : UITheme.global();
+    }
+
+    private int panelOverlap() {
+        return activeTheme().panelOverlap();
+    }
+
+    private int innerCornerSize() {
+        return activeTheme().innerCornerSize();
+    }
 
     private int tabWidth = 22;
     private int tabHeight = 22;
@@ -44,7 +54,11 @@ public class WindowFrame extends UIElement {
     private final UIElement mainPanel = new UIElement()
             .occupiesScreenSpace(true)
             .background((canvas, r) ->
-                    canvas.drawStandardPanel(r.x(), r.y(), r.width(), r.height(), effectiveTint()));
+                    canvas.drawStandardPanel(
+                            r.x(), r.y(), r.width(), r.height(),
+                            effectiveTint(),
+                            computeMainPanelStraightCornerMask(r)
+                    ));
     private record LeftEarEntry(UIElement element, int offset, boolean fromBottom) {}
 
     private UIElement titleEar;
@@ -105,13 +119,16 @@ public class WindowFrame extends UIElement {
             label.color(textColor);
         }
         UIElement ear = new UIElement()
-                .padding(4)
+                .padding(activeTheme().earPadding())
                 .occupiesScreenSpace(true)
                 .background((canvas, r) -> {
                     int tint = effectiveTint();
                     if (!canvas.drawThemed(ThemeSlot.TITLE_EAR, r.x(), r.y(), r.width(), r.height(), tint)) {
+                        int overlap = canvas.theme().panelOverlap();
                         canvas.drawStandardPanel(r.x(), r.y(), r.width(), r.height(), tint);
-                        canvas.fillRect(r.x() + 2, r.bottom() - OVERLAP, r.width() - 4, OVERLAP, canvas.theme().panelBg());
+                        if (overlap > 0) {
+                            canvas.fillRect(r.x() + 2, r.bottom() - overlap, r.width() - 4, overlap, canvas.theme().panelBg());
+                        }
                     }
                 });
         ear.addChild(label);
@@ -385,6 +402,7 @@ public class WindowFrame extends UIElement {
         mainPanel.measure(loose);
 
         if (titleEar != null && titleEar.isVisible()) {
+            titleEar.padding(activeTheme().earPadding());
             titleEar.measure(loose);
         }
         if (topAttachment != null && topAttachment.isVisible()) {
@@ -418,6 +436,7 @@ public class WindowFrame extends UIElement {
 
     @Override
     protected void onLayout(int globalX, int globalY) {
+        int overlap = panelOverlap();
         Size panelSize = mainPanel.measuredSize();
         // Always center strictly by mainPanel size! Toggling rightAttachment never shifts mainPanel.
         int panelX = (measuredSize.width() - panelSize.width()) / 2;
@@ -426,14 +445,14 @@ public class WindowFrame extends UIElement {
 
         if (titleEar != null && titleEar.isVisible()) {
             Size s = titleEar.measuredSize();
-            titleEar.layout(panelX, panelY - s.height() + OVERLAP, globalX, globalY);
+            titleEar.layout(panelX, panelY - s.height() + overlap, globalX, globalY);
         }
 
         if (topAttachment != null && topAttachment.isVisible()) {
             Size s = topAttachment.measuredSize();
             topAttachment.layout(
                     panelX + topAttachmentOffsetX,
-                    panelY - s.height() + OVERLAP + topAttachmentOffsetY,
+                    panelY - s.height() + overlap + topAttachmentOffsetY,
                     globalX,
                     globalY
             );
@@ -456,12 +475,12 @@ public class WindowFrame extends UIElement {
             int earY = entry.fromBottom()
                     ? (panelY + panelSize.height() - s.height() - entry.offset())
                     : (panelY + entry.offset());
-            ear.layout(panelX - s.width() + OVERLAP, earY, globalX, globalY);
+            ear.layout(panelX - s.width() + overlap, earY, globalX, globalY);
         }
 
         if (rightAttachment != null && rightAttachment.isVisible()) {
             rightAttachment.layout(
-                    panelX + panelSize.width() - OVERLAP,
+                    panelX + panelSize.width() - overlap,
                     panelY + rightAttachmentOffsetY,
                     globalX,
                     globalY
@@ -475,14 +494,14 @@ public class WindowFrame extends UIElement {
                 case CENTER -> panelX + (panelSize.width() - totalTabsW) / 2 + tabOffsetX;
                 default -> panelX + panelSize.width() - totalTabsW + tabOffsetX;
             };
-            int tabY = panelY - tabHeight + OVERLAP;
+            int tabY = panelY - tabHeight + overlap;
             for (int i = 0; i < tabButtons.size(); i++) {
                 tabButtons.get(i).layout(startX + i * (tabWidth + tabGap), tabY, globalX, globalY);
             }
         }
 
         if (!leftTabButtons.isEmpty()) {
-            int tabX = panelX - leftTabWidth + OVERLAP;
+            int tabX = panelX - leftTabWidth + overlap;
             int startY = panelY + leftTabOffsetY;
             for (int i = 0; i < leftTabButtons.size(); i++) {
                 leftTabButtons.get(i).layout(tabX, startY + i * (leftTabHeight + leftTabGap), globalX, globalY);
@@ -496,24 +515,98 @@ public class WindowFrame extends UIElement {
         renderSeamInnerCorners(canvas);
     }
 
-    /**
-     * Automatically detects where top ears/active tab and right scroll ear meet {@link #mainPanel}
-     * and draws 3x3 L-shaped inner corner junction patches on non-flush junctions.
-     */
-    private void renderSeamInnerCorners(IUICanvas canvas) {
+    private List<Rect> collectActiveFusedSurfaces() {
+        List<Rect> surfaces = new ArrayList<>();
         Rect panel = mainPanel.globalRect();
-        if (panel.width() <= 0 || panel.height() <= 0) return;
-        int tint = effectiveTint();
-
-        // Top-edge attachments: titleEar and active tab
+        if (panel.width() > 0 && panel.height() > 0) {
+            surfaces.add(panel);
+        }
         if (titleEar != null && titleEar.isVisible()) {
-            drawTopEdgeJunctions(canvas, titleEar.globalRect(), panel, tint);
+            addNonEmpty(surfaces, titleEar.globalRect());
         }
         if (tabController != null) {
             String activeId = tabController.activeTabId().peek();
             for (TabButton btn : tabButtons) {
                 if (btn.isVisible() && Objects.equals(btn.entry.id(), activeId)) {
-                    drawTopEdgeJunctions(canvas, btn.globalRect(), panel, tint);
+                    addNonEmpty(surfaces, btn.globalRect());
+                    break;
+                }
+            }
+        }
+        for (LeftEarEntry entry : leftEars) {
+            if (entry.element().isVisible()) {
+                addNonEmpty(surfaces, entry.element().globalRect());
+            }
+        }
+        if (leftTabController != null) {
+            String activeLeftId = leftTabController.activeTabId().peek();
+            for (TabButton btn : leftTabButtons) {
+                if (btn.isVisible() && Objects.equals(btn.entry.id(), activeLeftId)) {
+                    addNonEmpty(surfaces, btn.globalRect());
+                    break;
+                }
+            }
+        }
+        if (rightAttachment != null && rightAttachment.isVisible()) {
+            addNonEmpty(surfaces, rightAttachment.globalRect());
+        }
+        return surfaces;
+    }
+
+    private static void addNonEmpty(List<Rect> out, Rect r) {
+        if (r != null && r.width() > 0 && r.height() > 0) {
+            out.add(r);
+        }
+    }
+
+    private static boolean isOccupied(List<Rect> surfaces, int px, int py) {
+        for (Rect r : surfaces) {
+            if (px >= r.x() && px < r.right() && py >= r.y() && py < r.bottom()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int computeMainPanelStraightCornerMask(Rect panel) {
+        if (panel.width() <= 0 || panel.height() <= 0) return 0;
+        List<Rect> surfaces = collectActiveFusedSurfaces();
+        int mask = 0;
+        if (isOccupied(surfaces, panel.x() - 1, panel.y())) mask |= IUICanvas.CORNER_TL_TOP;
+        if (isOccupied(surfaces, panel.x(), panel.y() - 1)) mask |= IUICanvas.CORNER_TL_LEFT;
+        if (isOccupied(surfaces, panel.right(), panel.y())) mask |= IUICanvas.CORNER_TR_TOP;
+        if (isOccupied(surfaces, panel.right() - 1, panel.y() - 1)) mask |= IUICanvas.CORNER_TR_RIGHT;
+        if (isOccupied(surfaces, panel.x() - 1, panel.bottom() - 1)) mask |= IUICanvas.CORNER_BL_BOTTOM;
+        if (isOccupied(surfaces, panel.x(), panel.bottom())) mask |= IUICanvas.CORNER_BL_LEFT;
+        if (isOccupied(surfaces, panel.right(), panel.bottom() - 1)) mask |= IUICanvas.CORNER_BR_BOTTOM;
+        if (isOccupied(surfaces, panel.right() - 1, panel.bottom())) mask |= IUICanvas.CORNER_BR_RIGHT;
+        return mask;
+    }
+
+    /**
+     * Uses unified active-surface adjacency across all visible fused surfaces (main panel, ears,
+     * and active tabs) to place concave inner corner patches at every 90-degree inward junction —
+     * including cross-attachment junctions such as a flush left ear meeting a flush top tab.
+     */
+    private void renderSeamInnerCorners(IUICanvas canvas) {
+        int cornerSize = canvas.theme().innerCornerSize();
+        if (cornerSize <= 0) return;
+        Rect panel = mainPanel.globalRect();
+        if (panel.width() <= 0 || panel.height() <= 0) return;
+
+        List<Rect> surfaces = collectActiveFusedSurfaces();
+        int tint = effectiveTint();
+        List<Long> emitted = new ArrayList<>(8);
+
+        // Top-edge attachments: titleEar and active tab
+        if (titleEar != null && titleEar.isVisible()) {
+            drawTopEdgeJunctions(canvas, titleEar.globalRect(), panel, surfaces, cornerSize, tint, emitted);
+        }
+        if (tabController != null) {
+            String activeId = tabController.activeTabId().peek();
+            for (TabButton btn : tabButtons) {
+                if (btn.isVisible() && Objects.equals(btn.entry.id(), activeId)) {
+                    drawTopEdgeJunctions(canvas, btn.globalRect(), panel, surfaces, cornerSize, tint, emitted);
                     break;
                 }
             }
@@ -522,14 +615,14 @@ public class WindowFrame extends UIElement {
         // Left-edge seamless ears and active left tab
         for (LeftEarEntry entry : leftEars) {
             if (entry.element().isVisible()) {
-                drawLeftEdgeJunctions(canvas, entry.element().globalRect(), panel, tint);
+                drawLeftEdgeJunctions(canvas, entry.element().globalRect(), panel, surfaces, cornerSize, tint, emitted);
             }
         }
         if (leftTabController != null) {
             String activeLeftId = leftTabController.activeTabId().peek();
             for (TabButton btn : leftTabButtons) {
                 if (btn.isVisible() && Objects.equals(btn.entry.id(), activeLeftId)) {
-                    drawLeftEdgeJunctions(canvas, btn.globalRect(), panel, tint);
+                    drawLeftEdgeJunctions(canvas, btn.globalRect(), panel, surfaces, cornerSize, tint, emitted);
                     break;
                 }
             }
@@ -537,45 +630,61 @@ public class WindowFrame extends UIElement {
 
         // Right-edge attachment: scroll ear
         if (rightAttachment != null && rightAttachment.isVisible()) {
-            drawRightEdgeJunctions(canvas, rightAttachment.globalRect(), panel, tint);
+            drawRightEdgeJunctions(canvas, rightAttachment.globalRect(), panel, surfaces, cornerSize, tint, emitted);
         }
     }
 
-    private void drawLeftEdgeJunctions(IUICanvas canvas, Rect ear, Rect panel, int tint) {
+    private static void emitInnerCornerOnce(
+            IUICanvas canvas, String slotKey, int x, int y, int tint, List<Long> emitted
+    ) {
+        long key = (((long) x) << 32) ^ (y & 0xFFFFFFFFL) ^ ((long) slotKey.hashCode() << 16);
+        if (!emitted.contains(key)) {
+            emitted.add(key);
+            canvas.drawInnerCorner(slotKey, x, y, tint);
+        }
+    }
+
+    private void drawLeftEdgeJunctions(
+            IUICanvas canvas, Rect ear, Rect panel, List<Rect> surfaces, int cornerSize, int tint, List<Long> emitted
+    ) {
         if (ear.width() <= 0 || ear.height() <= 0) return;
         int seamX = panel.x();
-        // Top side inset -> ┘ inner corner (missing top-left)
-        if (ear.y() > panel.y()) {
-            canvas.drawInnerCorner(ThemeSlot.INNER_CORNER_TL, seamX, ear.y(), tint);
+        // Top side has an adjacent active surface above -> ┘ inner corner (missing top-left)
+        if (isOccupied(surfaces, seamX, ear.y() - 1)) {
+            emitInnerCornerOnce(canvas, ThemeSlot.INNER_CORNER_TL, seamX, ear.y(), tint, emitted);
         }
-        // Bottom side inset -> ┐ inner corner (missing bottom-left)
-        if (ear.bottom() < panel.bottom()) {
-            canvas.drawInnerCorner(ThemeSlot.INNER_CORNER_BL, seamX, ear.bottom() - CORNER_SIZE, tint);
-        }
-    }
-
-    private void drawTopEdgeJunctions(IUICanvas canvas, Rect ear, Rect panel, int tint) {
-        if (ear.width() <= 0 || ear.height() <= 0) return;
-        // Left side inset -> ┘ inner corner (missing top-left)
-        if (ear.x() > panel.x()) {
-            canvas.drawInnerCorner(ThemeSlot.INNER_CORNER_TL, ear.x(), panel.y(), tint);
-        }
-        // Right side inset -> └ inner corner (missing top-right)
-        if (ear.right() < panel.right()) {
-            canvas.drawInnerCorner(ThemeSlot.INNER_CORNER_TR, ear.right() - CORNER_SIZE, panel.y(), tint);
+        // Bottom side has an adjacent active surface below -> ┐ inner corner (missing bottom-left)
+        if (isOccupied(surfaces, seamX, ear.bottom())) {
+            emitInnerCornerOnce(canvas, ThemeSlot.INNER_CORNER_BL, seamX, ear.bottom() - cornerSize, tint, emitted);
         }
     }
 
-    private void drawRightEdgeJunctions(IUICanvas canvas, Rect ear, Rect panel, int tint) {
+    private void drawTopEdgeJunctions(
+            IUICanvas canvas, Rect ear, Rect panel, List<Rect> surfaces, int cornerSize, int tint, List<Long> emitted
+    ) {
         if (ear.width() <= 0 || ear.height() <= 0) return;
-        int seamX = panel.right() - CORNER_SIZE;
-        // Top side inset -> └ inner corner (missing top-right)
-        if (ear.y() > panel.y()) {
-            canvas.drawInnerCorner(ThemeSlot.INNER_CORNER_TR, seamX, ear.y(), tint);
+        // Left side has an adjacent active surface to the left -> ┘ inner corner (missing top-left)
+        if (isOccupied(surfaces, ear.x() - 1, panel.y())) {
+            emitInnerCornerOnce(canvas, ThemeSlot.INNER_CORNER_TL, ear.x(), panel.y(), tint, emitted);
         }
-        // Bottom side inset -> ┌ inner corner (missing bottom-right)
-        if (ear.bottom() < panel.bottom()) {
-            canvas.drawInnerCorner(ThemeSlot.INNER_CORNER_BR, seamX, ear.bottom() - CORNER_SIZE, tint);
+        // Right side has an adjacent active surface to the right -> └ inner corner (missing top-right)
+        if (isOccupied(surfaces, ear.right(), panel.y())) {
+            emitInnerCornerOnce(canvas, ThemeSlot.INNER_CORNER_TR, ear.right() - cornerSize, panel.y(), tint, emitted);
+        }
+    }
+
+    private void drawRightEdgeJunctions(
+            IUICanvas canvas, Rect ear, Rect panel, List<Rect> surfaces, int cornerSize, int tint, List<Long> emitted
+    ) {
+        if (ear.width() <= 0 || ear.height() <= 0) return;
+        int seamX = panel.right() - cornerSize;
+        // Top side has an adjacent active surface above -> └ inner corner (missing top-right)
+        if (isOccupied(surfaces, panel.right() - 1, ear.y() - 1)) {
+            emitInnerCornerOnce(canvas, ThemeSlot.INNER_CORNER_TR, seamX, ear.y(), tint, emitted);
+        }
+        // Bottom side has an adjacent active surface below -> ┌ inner corner (missing bottom-right)
+        if (isOccupied(surfaces, panel.right() - 1, ear.bottom())) {
+            emitInnerCornerOnce(canvas, ThemeSlot.INNER_CORNER_BR, seamX, ear.bottom() - cornerSize, tint, emitted);
         }
     }
 
@@ -595,7 +704,7 @@ public class WindowFrame extends UIElement {
             if (w <= 0) {
                 w = ear.measuredSize().width();
             }
-            max = Math.max(max, Math.max(0, w - OVERLAP));
+            max = Math.max(max, Math.max(0, w - panelOverlap()));
         }
         return max;
     }
@@ -669,36 +778,44 @@ public class WindowFrame extends UIElement {
             String slotKey = leftSide
                     ? (selected ? ThemeSlot.LEFT_TAB_ACTIVE : ThemeSlot.LEFT_TAB_INACTIVE)
                     : (selected ? ThemeSlot.TAB_ACTIVE : ThemeSlot.TAB_INACTIVE);
+            int inset = selected ? 0 : Math.min(t.inactiveTabInset(), Math.max(0, (leftSide ? globalRect.width() : globalRect.height()) - 4));
+            int drawX = leftSide ? globalRect.x() + inset : globalRect.x();
+            int drawY = leftSide ? globalRect.y() : globalRect.y() + inset;
+            int drawW = leftSide ? Math.max(4, globalRect.width() - inset) : globalRect.width();
+            int drawH = leftSide ? globalRect.height() : Math.max(4, globalRect.height() - inset);
             int tint = effectiveTint();
-            if (!canvas.drawThemed(slotKey, globalRect.x(), globalRect.y(), globalRect.width(), globalRect.height(), tint)) {
+            if (!canvas.drawThemed(slotKey, drawX, drawY, drawW, drawH, tint)) {
                 int bg = selected ? t.panelBg() : t.tabInactiveBg();
                 canvas.drawBevelPanel(
-                        globalRect.x(), globalRect.y(), globalRect.width(), globalRect.height(),
+                        drawX, drawY, drawW, drawH,
                         bg, t.panelLight(), t.panelDark(), t.panelBorder()
                 );
                 if (selected) {
-                    if (leftSide) {
-                        canvas.fillRect(
-                                globalRect.right() - OVERLAP,
-                                globalRect.y() + 2,
-                                OVERLAP,
-                                globalRect.height() - 4,
-                                t.panelBg()
-                        );
-                    } else {
-                        canvas.fillRect(
-                                globalRect.x() + 2,
-                                globalRect.bottom() - OVERLAP,
-                                globalRect.width() - 4,
-                                OVERLAP,
-                                t.panelBg()
-                        );
+                    int overlap = t.panelOverlap();
+                    if (overlap > 0) {
+                        if (leftSide) {
+                            canvas.fillRect(
+                                    drawX + drawW - overlap,
+                                    drawY + 2,
+                                    overlap,
+                                    drawH - 4,
+                                    t.panelBg()
+                            );
+                        } else {
+                            canvas.fillRect(
+                                    drawX + 2,
+                                    drawY + drawH - overlap,
+                                    drawW - 4,
+                                    overlap,
+                                    t.panelBg()
+                            );
+                        }
                     }
                 }
             }
             if (entry.icon() != null) {
-                int ix = globalRect.x() + Math.max(0, (globalRect.width() - iconW) / 2);
-                int iy = globalRect.y() + Math.max(0, (globalRect.height() - iconH) / 2);
+                int ix = drawX + Math.max(0, (drawW - iconW) / 2);
+                int iy = drawY + Math.max(0, (drawH - iconH) / 2);
                 Rect iconRect = new Rect(ix, iy, iconW, iconH);
                 entry.icon().draw(canvas, iconRect);
             }

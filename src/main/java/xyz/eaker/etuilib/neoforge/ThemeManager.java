@@ -89,6 +89,29 @@ public final class ThemeManager implements ResourceManagerReloadListener {
             String displayName = json.has("name") ? json.get("name").getAsString() : themeId;
             UITheme.Builder builder = UITheme.builder(themeId, displayName).parent(parent);
 
+            if (json.has("rebindAtlas") && json.get("rebindAtlas").isJsonPrimitive()) {
+                builder.rebindAtlas(json.get("rebindAtlas").getAsString());
+            }
+            if (json.has("rebindTextures") && json.get("rebindTextures").isJsonObject()) {
+                JsonObject rebind = json.getAsJsonObject("rebindTextures");
+                if (rebind.has("from") && rebind.has("to")) {
+                    builder.rebindTextures(rebind.get("from").getAsString(), rebind.get("to").getAsString());
+                }
+            }
+
+            String defaultAtlas = json.has("atlas") && json.get("atlas").isJsonPrimitive()
+                    ? json.get("atlas").getAsString()
+                    : null;
+            int defaultAtlasW = json.has("atlasW") ? json.get("atlasW").getAsInt() : 256;
+            int defaultAtlasH = json.has("atlasH") ? json.get("atlasH").getAsInt() : 256;
+            if (json.has("atlasSize") && json.get("atlasSize").isJsonArray()) {
+                var arr = json.getAsJsonArray("atlasSize");
+                if (arr.size() >= 2) {
+                    defaultAtlasW = arr.get(0).getAsInt();
+                    defaultAtlasH = arr.get(1).getAsInt();
+                }
+            }
+
             if (json.has("panelTint")) {
                 builder.tintPanelGroup(parseColor(json.get("panelTint").getAsString(), 0xFFFFFFFF));
             }
@@ -104,7 +127,10 @@ public final class ThemeManager implements ResourceManagerReloadListener {
                     if (e.getValue().isJsonNull()) {
                         builder.texture(e.getKey(), null);
                     } else if (e.getValue().isJsonObject()) {
-                        TextureSpec spec = parseTextureSpec(e.getValue().getAsJsonObject());
+                        TextureSpec spec = parseTextureSpec(
+                                e.getValue().getAsJsonObject(),
+                                defaultAtlas, defaultAtlasW, defaultAtlasH
+                        );
                         if (spec != null) {
                             builder.texture(e.getKey(), spec);
                         }
@@ -118,6 +144,18 @@ public final class ThemeManager implements ResourceManagerReloadListener {
                     }
                 }
             }
+            if (json.has("metrics") && json.get("metrics").isJsonObject()) {
+                for (Map.Entry<String, JsonElement> e : json.getAsJsonObject("metrics").entrySet()) {
+                    if (e.getValue().isJsonPrimitive()) {
+                        var prim = e.getValue().getAsJsonPrimitive();
+                        if (prim.isBoolean()) {
+                            builder.flagByName(e.getKey(), prim.getAsBoolean());
+                        } else if (prim.isNumber()) {
+                            builder.metricByName(e.getKey(), prim.getAsInt());
+                        }
+                    }
+                }
+            }
 
             UITheme built = builder.build();
             UITheme.register(built);
@@ -127,14 +165,22 @@ public final class ThemeManager implements ResourceManagerReloadListener {
         }
     }
 
-    private static TextureSpec parseTextureSpec(JsonObject obj) {
+    private static TextureSpec parseTextureSpec(
+            JsonObject obj,
+            String defaultAtlas,
+            int defaultAtlasW,
+            int defaultAtlasH
+    ) {
         if (obj.has("sprite")) {
             return TextureSpec.sprite(obj.get("sprite").getAsString());
         }
-        if (!obj.has("id")) return null;
-        String id = obj.get("id").getAsString();
-        int tw = obj.has("w") ? obj.get("w").getAsInt() : (obj.has("texW") ? obj.get("texW").getAsInt() : 16);
-        int th = obj.has("h") ? obj.get("h").getAsInt() : (obj.has("texH") ? obj.get("texH").getAsInt() : 16);
+        String id = obj.has("id") ? obj.get("id").getAsString() : defaultAtlas;
+        if (id == null || id.isBlank()) return null;
+        boolean usingAtlas = !obj.has("id") && defaultAtlas != null;
+        int tw = obj.has("w") ? obj.get("w").getAsInt()
+                : (obj.has("texW") ? obj.get("texW").getAsInt() : (usingAtlas ? defaultAtlasW : 16));
+        int th = obj.has("h") ? obj.get("h").getAsInt()
+                : (obj.has("texH") ? obj.get("texH").getAsInt() : (usingAtlas ? defaultAtlasH : 16));
         int u = obj.has("u") ? obj.get("u").getAsInt() : 0;
         int v = obj.has("v") ? obj.get("v").getAsInt() : 0;
         int uw = obj.has("uW") ? obj.get("uW").getAsInt() : tw;

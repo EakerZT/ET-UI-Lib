@@ -66,24 +66,11 @@ public final class ClientOverlayManager {
         }
 
         /**
-         * Queries currently occupied rectangles of the host screen (works for both ET-UILib
-         * screens and vanilla/third-party {@link AbstractContainerScreen}s).
+         * Queries currently occupied rectangles of the host screen (works for all {@link IETUIScreen}s
+         * and vanilla/third-party {@link AbstractContainerScreen}s).
          */
         public List<Rect> hostOccupiedRects() {
-            if (hostScreen instanceof ETContainerScreen<?> et && et.uiRoot() != null) {
-                return et.uiRoot().occupiedRects();
-            }
-            if (hostScreen instanceof ETScreen et && et.uiRoot() != null) {
-                return et.uiRoot().occupiedRects();
-            }
-            if (hostScreen instanceof AbstractContainerScreen<?> cs) {
-                int w = cs.getImageWidth();
-                int h = cs.getImageHeight();
-                if (w > 0 && h > 0) {
-                    return List.of(new Rect(cs.getLeftPos(), cs.getTopPos(), w, h));
-                }
-            }
-            return List.of();
+            return ClientOverlayManager.hostOccupiedRects(hostScreen);
         }
 
         /**
@@ -91,36 +78,62 @@ public final class ClientOverlayManager {
          * or vanilla {@code AbstractContainerScreen#getSlotUnderMouse()}).
          */
         public Object hoveredHostResource() {
-            if (hostScreen instanceof ETContainerScreen<?> et && et.uiRoot() != null) {
-                Object res = et.uiRoot().hoveredResource();
-                if (res != null) return res;
-            }
-            if (hostScreen instanceof ETScreen et && et.uiRoot() != null) {
-                Object res = et.uiRoot().hoveredResource();
-                if (res != null) return res;
-            }
-            if (hostScreen instanceof AbstractContainerScreen<?> cs) {
-                Slot slot = cs.getHoveredSlot();
-                if (slot != null && slot.hasItem()) {
-                    ItemStack stack = slot.getItem();
-                    if (!stack.isEmpty()) return stack;
-                }
-            }
-            return null;
+            return ClientOverlayManager.hoveredHostResource(hostScreen);
         }
 
         /**
          * Queries all visible {@link IGhostDropTarget}s on the host screen for cross-root drag-and-drop.
          */
         public List<IGhostDropTarget> hostGhostDropTargets() {
-            if (hostScreen instanceof ETContainerScreen<?> et && et.uiRoot() != null) {
-                return et.uiRoot().ghostDropTargets();
-            }
-            if (hostScreen instanceof ETScreen et && et.uiRoot() != null) {
-                return et.uiRoot().ghostDropTargets();
-            }
-            return List.of();
+            return ClientOverlayManager.hostGhostDropTargets(hostScreen);
         }
+    }
+
+    /**
+     * Queries currently occupied rectangles of any Minecraft {@link Screen}
+     * (supports {@link IETUIScreen} and falls back to {@link AbstractContainerScreen}).
+     */
+    public static List<Rect> hostOccupiedRects(Screen hostScreen) {
+        if (hostScreen instanceof IETUIScreen et && et.uiRoot() != null) {
+            return et.uiRoot().occupiedRects();
+        }
+        if (hostScreen instanceof AbstractContainerScreen<?> cs) {
+            int w = cs.getImageWidth();
+            int h = cs.getImageHeight();
+            if (w > 0 && h > 0) {
+                return List.of(new Rect(cs.getLeftPos(), cs.getTopPos(), w, h));
+            }
+        }
+        return List.of();
+    }
+
+    /**
+     * Queries the resource currently hovered on any Minecraft {@link Screen}
+     * (ET-UILib {@code IResourceHoverable} or vanilla {@link AbstractContainerScreen#getHoveredSlot()}).
+     */
+    public static Object hoveredHostResource(Screen hostScreen) {
+        if (hostScreen instanceof IETUIScreen et && et.uiRoot() != null) {
+            Object res = et.uiRoot().hoveredResource();
+            if (res != null) return res;
+        }
+        if (hostScreen instanceof AbstractContainerScreen<?> cs) {
+            Slot slot = cs.getHoveredSlot();
+            if (slot != null && slot.hasItem()) {
+                ItemStack stack = slot.getItem();
+                if (!stack.isEmpty()) return stack;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Queries all visible {@link IGhostDropTarget}s on any {@link IETUIScreen}.
+     */
+    public static List<IGhostDropTarget> hostGhostDropTargets(Screen hostScreen) {
+        if (hostScreen instanceof IETUIScreen et && et.uiRoot() != null) {
+            return et.uiRoot().ghostDropTargets();
+        }
+        return List.of();
     }
 
     public static final ClientOverlayManager INSTANCE = new ClientOverlayManager();

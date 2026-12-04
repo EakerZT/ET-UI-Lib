@@ -17,7 +17,7 @@ public class Label extends UIElement {
     private Supplier<String> textSupplier;
     private Supplier<?> richTextSupplier;
     private IntSupplier colorSupplier;
-    private boolean shadow = false;
+    private Boolean shadowOverride;
     private boolean wrap = false;
     private int lineGap = 2;
     private Align textAlign = Align.START;
@@ -135,7 +135,7 @@ public class Label extends UIElement {
     }
 
     public Label shadow(boolean shadow) {
-        this.shadow = shadow;
+        this.shadowOverride = shadow;
         return this;
     }
 
@@ -243,10 +243,11 @@ public class Label extends UIElement {
 
     private void drawLine(IUICanvas canvas, Object line, int x, int y, int color) {
         if (line == null) return;
+        boolean drawShadow = shadowOverride != null ? shadowOverride : canvas.theme().panelTextShadow();
         if (line instanceof String s) {
-            canvas.drawText(s, x, y, color, shadow);
+            canvas.drawText(s, x, y, color, drawShadow);
         } else {
-            canvas.drawRichText(line, x, y, color, shadow);
+            canvas.drawRichText(line, x, y, color, drawShadow);
         }
     }
 }
