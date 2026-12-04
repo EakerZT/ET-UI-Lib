@@ -4,10 +4,13 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import xyz.eaker.etuilib.sync.SlotGroup;
 import xyz.eaker.etuilib.sync.SyncManager;
 import xyz.eaker.etuilib.sync.ISyncTransport;
@@ -17,6 +20,9 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.BiPredicate;
+import java.util.function.Consumer;
 
 /**
  * Base AbstractContainerMenu wired to ETUILib's SyncManager over NeoForge CustomPacketPayload,
@@ -24,8 +30,30 @@ import java.util.Map;
  */
 public abstract class ETMenu extends AbstractContainerMenu {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(ETMenu.class);
+
     public static final String GROUP_PLAYER_INVENTORY = "player_inventory";
     public static final String GROUP_PLAYER_HOTBAR = "player_hotbar";
+
+    /**
+     * Intercepts container slot clicks. Return {@code true} if consumed (skipping vanilla
+     * {@code super.clicked}), or {@code false} to fall through to subsequent handlers / default behavior.
+     */
+    @FunctionalInterface
+    public interface ISlotClickHandler {
+        boolean onSlotClick(ETMenu menu, int slotId, int button, ContainerInput containerInput, Player player);
+    }
+
+    /**
+     * Intercepts Shift-click ({@code quickMoveStack}) transfers.
+     * Return {@code null} to decline handling and fall through to subsequent handlers / default
+     * {@link SlotGroup} transfer; return any non-null {@link ItemStack} (including
+     * {@link ItemStack#EMPTY}) to claim the transfer and return it directly to vanilla.
+     */
+    @FunctionalInterface
+    public interface IQuickMoveHandler {
+        ItemStack onQuickMove(ETMenu menu, Player player, int slotIndex);
+    }
 
     protected final Player player;
     protected final SyncManager syncManager;
@@ -33,6 +61,13 @@ public abstract class ETMenu extends AbstractContainerMenu {
     private final Map<String, List<Integer>> groupSlotIndices = new LinkedHashMap<>();
     private final Map<Integer, String> slotToGroup = new HashMap<>();
     private final Map<String, ETSlot> namedSlots = new LinkedHashMap<>();
+
+    private final List<ISlotClickHandler> slotClickHandlers = new ArrayList<>();
+    private final List<BiPredicate<ItemStack, Slot>> pickAllPredicates = new ArrayList<>();
+    private final List<IQuickMoveHandler> quickMoveHandlers = new ArrayList<>();
+    private final List<Runnable> broadcastListeners = new ArrayList<>();
+    private final List<Consumer<Player>> closeListeners = new ArrayList<>();
+    private boolean closeListenersFired = false;
 
     protected ETMenu(MenuType<?> menuType, int containerId, Player player) {
         super(menuType, containerId);
@@ -57,6 +92,64 @@ public abstract class ETMenu extends AbstractContainerMenu {
 
     public SyncManager syncManager() {
         return syncManager;
+    }
+
+    /**
+     * Registers a slot-click interceptor (invoked in registration order; first returning {@code true} stops).
+     * Returns an idempotent unregister handle suitable for dynamic tab cleanup.
+     */
+    public Runnable addSlotClickHandler(ISlotClickHandler handler) {
+        Objects.requireNonNull(handler, "handler");
+        slotClickHandlers.add(handler);
+        return () -> slotClickHandlers.remove(handler);
+    }
+
+    /**
+     * Registers an additional constraint for vanilla double-click collect ({@code canTakeItemForPickAll}).
+     * Uses strict AND semantics: if {@code super}, {@link ETSlot#isAllowPickAll()}, or any predicate
+     * returns {@code false}, the slot cannot be collected.
+     */
+    public Runnable addPickAllPredicate(BiPredicate<ItemStack, Slot> predicate) {
+        Objects.requireNonNull(predicate, "predicate");
+        pickAllPredicates.add(predicate);
+        return () -> pickAllPredicates.remove(predicate);
+    }
+
+    /**
+     * Registers a custom Shift-click ({@code quickMoveStack}) handler (invoked in registration order;
+     * first returning non-null claims the transfer). Returns an unregister handle.
+     */
+    public Runnable addQuickMoveHandler(IQuickMoveHandler handler) {
+        Objects.requireNonNull(handler, "handler");
+        quickMoveHandlers.add(handler);
+        return () -> quickMoveHandlers.remove(handler);
+    }
+
+    /**
+     * Registers a callback invoked at the start of {@link #broadcastChanges()}, strictly BEFORE
+     * vanilla slot sync ({@code super.broadcastChanges()}) and {@code syncManager.broadcastChanges()}.
+     */
+    public Runnable addBroadcastListener(Runnable listener) {
+        Objects.requireNonNull(listener, "listener");
+        broadcastListeners.add(listener);
+        return () -> broadcastListeners.remove(listener);
+    }
+
+    /**
+     * Registers a session-close cleanup callback invoked once when {@link #removed(Player)} runs.
+     */
+    public Runnable addCloseListener(Consumer<Player> listener) {
+        Objects.requireNonNull(listener, "listener");
+        closeListeners.add(listener);
+        return () -> closeListeners.remove(listener);
+    }
+
+    /**
+     * Convenience overload of {@link #addCloseListener(Consumer)} for parameterless cleanup tasks.
+     */
+    public Runnable addCloseListener(Runnable listener) {
+        Objects.requireNonNull(listener, "listener");
+        return addCloseListener(p -> listener.run());
     }
 
     /**
@@ -159,7 +252,45 @@ public abstract class ETMenu extends AbstractContainerMenu {
     }
 
     @Override
+    public void clicked(int slotId, int button, ContainerInput containerInput, Player player) {
+        if (!slotClickHandlers.isEmpty()) {
+            for (ISlotClickHandler handler : List.copyOf(slotClickHandlers)) {
+                if (handler.onSlotClick(this, slotId, button, containerInput, player)) {
+                    return;
+                }
+            }
+        }
+        super.clicked(slotId, button, containerInput, player);
+    }
+
+    @Override
+    public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
+        if (!super.canTakeItemForPickAll(stack, slot)) {
+            return false;
+        }
+        if (slot instanceof ETSlot etSlot && !etSlot.isAllowPickAll()) {
+            return false;
+        }
+        if (!pickAllPredicates.isEmpty()) {
+            for (BiPredicate<ItemStack, Slot> predicate : List.copyOf(pickAllPredicates)) {
+                if (!predicate.test(stack, slot)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    @Override
     public ItemStack quickMoveStack(Player player, int index) {
+        if (!quickMoveHandlers.isEmpty()) {
+            for (IQuickMoveHandler handler : List.copyOf(quickMoveHandlers)) {
+                ItemStack handled = handler.onQuickMove(this, player, index);
+                if (handled != null) {
+                    return handled;
+                }
+            }
+        }
         if (index < 0 || index >= slots.size()) {
             return ItemStack.EMPTY;
         }
@@ -254,7 +385,36 @@ public abstract class ETMenu extends AbstractContainerMenu {
 
     @Override
     public void broadcastChanges() {
+        if (!broadcastListeners.isEmpty()) {
+            for (Runnable listener : List.copyOf(broadcastListeners)) {
+                try {
+                    listener.run();
+                } catch (RuntimeException e) {
+                    LOGGER.warn("Exception in ETMenu broadcast listener", e);
+                }
+            }
+        }
         super.broadcastChanges();
         syncManager.broadcastChanges();
+    }
+
+    @Override
+    public void removed(Player player) {
+        try {
+            if (!closeListenersFired) {
+                closeListenersFired = true;
+                if (!closeListeners.isEmpty()) {
+                    for (Consumer<Player> listener : List.copyOf(closeListeners)) {
+                        try {
+                            listener.accept(player);
+                        } catch (RuntimeException e) {
+                            LOGGER.warn("Exception in ETMenu close listener", e);
+                        }
+                    }
+                }
+            }
+        } finally {
+            super.removed(player);
+        }
     }
 }

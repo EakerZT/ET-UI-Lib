@@ -3,6 +3,7 @@ package xyz.eaker.etuilib.neoforge;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 import xyz.eaker.etuilib.render.UITheme;
 import xyz.eaker.etuilib.sync.SlotGroup;
 import xyz.eaker.etuilib.sync.SyncAction;
@@ -10,6 +11,8 @@ import xyz.eaker.etuilib.sync.SyncManager;
 import xyz.eaker.etuilib.sync.SyncValue;
 
 import java.util.Objects;
+import java.util.function.BiPredicate;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -32,12 +35,38 @@ public final class ETUIContext<D> {
         void addPlayerInventorySlots(Inventory playerInventory);
     }
 
+    /**
+     * Abstraction over {@link ETMenu} container lifecycle and interaction hooks so
+     * {@link ETUIContext} works both inside {@link ETDynamicMenu} and headless tests.
+     */
+    public interface IMenuHooks {
+        IMenuHooks NOOP = new IMenuHooks() {
+            private static final Runnable EMPTY = () -> {};
+            @Override public Runnable addSlotClickHandler(ETMenu.ISlotClickHandler handler) { return EMPTY; }
+            @Override public Runnable addPickAllPredicate(BiPredicate<ItemStack, Slot> predicate) { return EMPTY; }
+            @Override public Runnable addQuickMoveHandler(ETMenu.IQuickMoveHandler handler) { return EMPTY; }
+            @Override public Runnable addBroadcastListener(Runnable listener) { return EMPTY; }
+            @Override public Runnable addCloseListener(Consumer<Player> listener) { return EMPTY; }
+        };
+
+        Runnable addSlotClickHandler(ETMenu.ISlotClickHandler handler);
+
+        Runnable addPickAllPredicate(BiPredicate<ItemStack, Slot> predicate);
+
+        Runnable addQuickMoveHandler(ETMenu.IQuickMoveHandler handler);
+
+        Runnable addBroadcastListener(Runnable listener);
+
+        Runnable addCloseListener(Consumer<Player> listener);
+    }
+
     private final D data;
     private final Player player;
     private final Inventory playerInventory;
     private final boolean isClient;
     private final SyncManager syncManager;
     private final ISlotRegistrar slotRegistrar;
+    private final IMenuHooks menuHooks;
     private UITheme theme;
 
     public ETUIContext(
@@ -48,12 +77,25 @@ public final class ETUIContext<D> {
             SyncManager syncManager,
             ISlotRegistrar slotRegistrar
     ) {
+        this(data, player, playerInventory, isClient, syncManager, slotRegistrar, IMenuHooks.NOOP);
+    }
+
+    public ETUIContext(
+            D data,
+            Player player,
+            Inventory playerInventory,
+            boolean isClient,
+            SyncManager syncManager,
+            ISlotRegistrar slotRegistrar,
+            IMenuHooks menuHooks
+    ) {
         this.data = data;
         this.player = player;
         this.playerInventory = playerInventory;
         this.isClient = isClient;
         this.syncManager = Objects.requireNonNull(syncManager, "syncManager");
         this.slotRegistrar = Objects.requireNonNull(slotRegistrar, "slotRegistrar");
+        this.menuHooks = menuHooks != null ? menuHooks : IMenuHooks.NOOP;
     }
 
     public D data() {
@@ -113,6 +155,54 @@ public final class ETUIContext<D> {
             throw new IllegalStateException("Player inventory is not available in this UI context");
         }
         slotRegistrar.addPlayerInventorySlots(playerInventory);
+    }
+
+    /**
+     * Registers a container slot-click interceptor (invoked in registration order; return {@code true}
+     * to consume and skip vanilla {@code super.clicked}). Returns an unregister handle.
+     */
+    public Runnable onSlotClick(ETMenu.ISlotClickHandler handler) {
+        return menuHooks.addSlotClickHandler(handler);
+    }
+
+    /**
+     * Registers an additional AND-constraint for vanilla double-click collect ({@code PICKUP_ALL}).
+     * Returning {@code false} excludes the slot from being collected. Returns an unregister handle.
+     */
+    public Runnable canTakeForPickAll(BiPredicate<ItemStack, Slot> predicate) {
+        return menuHooks.addPickAllPredicate(predicate);
+    }
+
+    /**
+     * Registers a custom Shift-click ({@code quickMoveStack}) handler.
+     * Return {@code null} to fall through to subsequent handlers / default {@link SlotGroup} routing;
+     * return any non-null {@link ItemStack} (including {@link ItemStack#EMPTY}) to claim the transfer.
+     */
+    public Runnable onQuickMove(ETMenu.IQuickMoveHandler handler) {
+        return menuHooks.addQuickMoveHandler(handler);
+    }
+
+    /**
+     * Registers a callback invoked at the start of {@link ETMenu#broadcastChanges()},
+     * strictly BEFORE vanilla slot sync and {@link SyncManager#broadcastChanges()}.
+     */
+    public Runnable onBroadcastChanges(Runnable listener) {
+        return menuHooks.addBroadcastListener(listener);
+    }
+
+    /**
+     * Registers a menu-session close callback invoked once when {@link ETMenu#removed(Player)} runs.
+     */
+    public Runnable onClose(Consumer<Player> listener) {
+        return menuHooks.addCloseListener(listener);
+    }
+
+    /**
+     * Parameterless overload of {@link #onClose(Consumer)}.
+     */
+    public Runnable onClose(Runnable listener) {
+        Objects.requireNonNull(listener, "listener");
+        return menuHooks.addCloseListener(p -> listener.run());
     }
 
     /**

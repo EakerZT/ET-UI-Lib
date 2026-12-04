@@ -122,6 +122,7 @@ syncManager.unregisterTab("energy_hatch_1");
 ETSlot slot = new ETSlot(container, 0)
     .filter(stack -> stack.is(Items.COAL))   // 放置过滤
     .activeWhen(() -> isMachineUnlocked())   // 逻辑激活条件
+    .allowPickAll(false)                     // 排除原版双击收集（如合成输出槽）
     .group("fuel");                          // 所属 Shift-click 组
 ```
 
@@ -144,3 +145,46 @@ Shift-click 规则：
 1. 从 `sourceGroup` 出发，自动排除 `sourceGroup` 自身以及 `allowShiftTransfer == false` 的组。
 2. 按 `shiftClickPriority` 从高到低遍历目标组。
 3. 仅向 `slot.isActive() && slot.mayPlace(stack)` 的槽位合并/放入（优先叠加已有同类堆叠，再放入空槽）。
+
+---
+
+## 3. 通用菜单扩展回调（`ETMenu` & `ETUIContext`）
+
+对于需要自定义点击事务（如合成输出槽领取）、虚拟仓库网络 Shift 存入、或服务端会话生命周期管理的容器界面（例如终端仓），可直接通过 `ETUIContext`（在 `IETUIHolder.buildUI(ctx)` 中）或 `ETMenu` 注册扩展回调，**无需对 `ETDynamicMenu` 写 Mixin**。
+
+所有注册方法均按**注册顺序**执行，并统一返回 **`Runnable` 注销句柄**（适合动态 Tab 卸载时清理）：
+
+| `ETUIContext` 方法 | `ETMenu` 对应方法 | 语义说明 |
+| :--- | :--- | :--- |
+| `ctx.onSlotClick(handler)` | `addSlotClickHandler(...)` | 拦截 `clicked(slotId, button, ContainerInput, player)`。返回 `true` 消费并跳过 `super.clicked`；返回 `false` 交回后续处理器或默认逻辑；异常直接上抛不回退。 |
+| `ctx.canTakeForPickAll(pred)` | `addPickAllPredicate(...)` | 控制原版双击收集（`canTakeItemForPickAll`）。采用严格 **AND 语义**：`super`、`ETSlot.isAllowPickAll()` 与所有谓词全部为 `true` 才允许收集。 |
+| `ctx.onQuickMove(handler)` | `addQuickMoveHandler(...)` | 拦截 `quickMoveStack(player, slotIndex)`。返回 **`null`** 表示未接管（交回后续处理器或默认 `SlotGroup` 路由）；返回**非 `null`**（含 `ItemStack.EMPTY`）表示已接管并直接返回给原版；异常直接上抛不回退。 |
+| `ctx.onBroadcastChanges(fn)` | `addBroadcastListener(...)` | 在 `broadcastChanges()` 开头执行，顺序固定为：**业务回调 → 原版槽位同步（`super.broadcastChanges`） → `SyncManager` 同步**，本轮更新的合成预览与槽位结果同一 tick 下发。 |
+| `ctx.onClose(player -> ...)`<br>`ctx.onClose(() -> ...)` | `addCloseListener(...)` | 仅在真正的 `ETMenu.removed(Player)` 时触发一次（幂等、逐个异常隔离且不阻止 `super.removed`），不受客户端缩放或临时打开 JIV 配方页影响。 |
+
+```java
+// 在 IETUIHolder.buildUI(ctx) 中使用示例：
+ctx.addNamedSlot("craft_result", new ETSlot(resultInv, 0).filter(s -> false).allowPickAll(false), "output");
+
+Runnable unsubClick = ctx.onSlotClick((menu, slotId, button, input, player) -> {
+    if (slotId == menu.slotIndexByKey("craft_result")) {
+        handleCraftTake(player, button, input);
+        return true; // 已消费
+    }
+    return false;
+});
+
+ctx.onQuickMove((menu, player, index) -> {
+    if (isPlayerSlot(menu, index)) {
+        // 尝试存入仓库网络；即使仓库已满也返回 ItemStack.EMPTY，避免落入默认 SlotGroup 路由
+        return depositToNetworkOrEmpty(menu, player, index);
+    }
+    return null; // 非目标槽位，交回默认 SlotGroup
+});
+
+if (!ctx.isClient()) {
+    var session = openNetworkSession(ctx.player());
+    ctx.onBroadcastChanges(session::flushDelta);
+    ctx.onClose(player -> session.close());
+}
+```

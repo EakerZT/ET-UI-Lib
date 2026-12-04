@@ -29,6 +29,7 @@ public class ETSlot extends Slot {
 
     private boolean logicalEnabled = true;
     private boolean clientLayoutActive = true;
+    private boolean allowPickAll = true;
     private BooleanSupplier activeCondition;
     private Predicate<ItemStack> placeFilter;
     private String groupName;
@@ -119,6 +120,19 @@ public class ETSlot extends Slot {
     public ETSlot filter(Predicate<ItemStack> placeFilter) {
         this.placeFilter = placeFilter;
         return this;
+    }
+
+    /**
+     * Controls whether this slot participates in vanilla double-click collect ({@code PICKUP_ALL}).
+     * Set to {@code false} for crafting output slots so double-clicking elsewhere does not pull from them.
+     */
+    public ETSlot allowPickAll(boolean allowPickAll) {
+        this.allowPickAll = allowPickAll;
+        return this;
+    }
+
+    public boolean isAllowPickAll() {
+        return allowPickAll;
     }
 
     public ETSlot group(String groupName) {

@@ -5,6 +5,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import xyz.eaker.etuilib.core.UIElement;
@@ -12,6 +13,8 @@ import xyz.eaker.etuilib.render.UITheme;
 import xyz.eaker.etuilib.widget.UI;
 
 import java.util.Objects;
+import java.util.function.BiPredicate;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -68,6 +71,32 @@ public final class ETDynamicMenu extends ETMenu {
                     @Override
                     public void addPlayerInventorySlots(Inventory inv) {
                         ETDynamicMenu.this.addPlayerInventorySlots(inv);
+                    }
+                },
+                new ETUIContext.IMenuHooks() {
+                    @Override
+                    public Runnable addSlotClickHandler(ETMenu.ISlotClickHandler handler) {
+                        return ETDynamicMenu.this.addSlotClickHandler(handler);
+                    }
+
+                    @Override
+                    public Runnable addPickAllPredicate(BiPredicate<ItemStack, Slot> predicate) {
+                        return ETDynamicMenu.this.addPickAllPredicate(predicate);
+                    }
+
+                    @Override
+                    public Runnable addQuickMoveHandler(ETMenu.IQuickMoveHandler handler) {
+                        return ETDynamicMenu.this.addQuickMoveHandler(handler);
+                    }
+
+                    @Override
+                    public Runnable addBroadcastListener(Runnable listener) {
+                        return ETDynamicMenu.this.addBroadcastListener(listener);
+                    }
+
+                    @Override
+                    public Runnable addCloseListener(Consumer<Player> listener) {
+                        return ETDynamicMenu.this.addCloseListener(listener);
                     }
                 }
         );
