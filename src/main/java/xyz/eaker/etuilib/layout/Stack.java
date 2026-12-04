@@ -63,11 +63,21 @@ public class Stack extends UIElement {
     @Override
     protected Size onMeasure(Constraints constraints) {
         Constraints inner = constraints.deflate(padding);
+        int availW = inner.hasBoundedWidth() ? inner.maxW() : Constraints.UNBOUNDED;
+        int availH = inner.hasBoundedHeight() ? inner.maxH() : Constraints.UNBOUNDED;
         int maxW = 0;
         int maxH = 0;
         for (UIElement child : children) {
             if (!child.isVisible()) continue;
-            Size s = child.measure(inner);
+            StackAlign sa = childAlignments.get(child);
+            Align fallback = child.alignSelf() != null ? child.alignSelf() : defaultAlign;
+            Align ax = sa != null ? sa.x() : fallback;
+            Align ay = sa != null ? sa.y() : fallback;
+            int childMaxW = inner.hasBoundedWidth() ? Math.max(0, availW - child.margin().horizontal()) : Constraints.UNBOUNDED;
+            int childMaxH = inner.hasBoundedHeight() ? Math.max(0, availH - child.margin().vertical()) : Constraints.UNBOUNDED;
+            int childMinW = (ax == Align.STRETCH && inner.hasBoundedWidth()) ? childMaxW : 0;
+            int childMinH = (ay == Align.STRETCH && inner.hasBoundedHeight()) ? childMaxH : 0;
+            Size s = child.measure(new Constraints(childMinW, childMaxW, childMinH, childMaxH));
             maxW = Math.max(maxW, s.width() + child.margin().horizontal());
             maxH = Math.max(maxH, s.height() + child.margin().vertical());
         }
