@@ -1,18 +1,23 @@
 package xyz.eaker.etuilib.widget;
 
 import xyz.eaker.etuilib.core.Constraints;
-import xyz.eaker.etuilib.core.Rect;
 import xyz.eaker.etuilib.core.Size;
 import xyz.eaker.etuilib.core.State;
 import xyz.eaker.etuilib.core.UIElement;
-import xyz.eaker.etuilib.render.IDrawable;
 import xyz.eaker.etuilib.render.IUICanvas;
+import xyz.eaker.etuilib.render.TextureSpec;
 
 import java.util.Objects;
 import java.util.function.Supplier;
 
 /**
- * Directional progress / energy / fluid gauge widget bound to a normalized [0.0, 1.0] ratio.
+ * Texture-based crafting / processing progress widget bound to a normalized [0.0, 1.0] ratio.
+ *
+ * <p>Supports a background (empty) {@link TextureSpec}, a foreground (full) {@link TextureSpec},
+ * and 6 progress reveal modes: 4 linear UV-cropped directions plus clockwise and counter-clockwise
+ * radial pie-sweep modes.
+ *
+ * <p>For simple solid-color bars without custom textures, use {@link SolidProgressBar}.
  */
 public class ProgressBar extends UIElement {
 
@@ -20,15 +25,20 @@ public class ProgressBar extends UIElement {
         LEFT_TO_RIGHT,
         RIGHT_TO_LEFT,
         BOTTOM_TO_TOP,
-        TOP_TO_BOTTOM
+        TOP_TO_BOTTOM,
+        /** Clockwise radial pie-sweep starting from {@link #startAngle(float)} (default 12 o'clock). */
+        RADIAL_CW,
+        /** Counter-clockwise radial pie-sweep starting from {@link #startAngle(float)} (default 12 o'clock). */
+        RADIAL_CCW
     }
 
     private final Supplier<Float> progressSupplier;
+    private TextureSpec backgroundTexture;
+    private TextureSpec foregroundTexture;
     private Direction direction = Direction.LEFT_TO_RIGHT;
-    private Integer fillColor;
-    private Integer trackColor;
-    private Integer borderColor;
-    private IDrawable fillDrawable;
+    private float startAngleDeg = 0f;
+    private int backgroundTint = 0xFFFFFFFF;
+    private int foregroundTint = 0xFFFFFFFF;
 
     public ProgressBar(State<Float> progressState) {
         this(Objects.requireNonNull(progressState)::get);
@@ -36,7 +46,25 @@ public class ProgressBar extends UIElement {
 
     public ProgressBar(Supplier<Float> progressSupplier) {
         this.progressSupplier = Objects.requireNonNull(progressSupplier);
-        size(60, 10);
+    }
+
+    public ProgressBar backgroundTexture(TextureSpec backgroundTexture) {
+        this.backgroundTexture = backgroundTexture;
+        markLayoutDirty();
+        return this;
+    }
+
+    public ProgressBar foregroundTexture(TextureSpec foregroundTexture) {
+        this.foregroundTexture = foregroundTexture;
+        markLayoutDirty();
+        return this;
+    }
+
+    public ProgressBar textures(TextureSpec backgroundTexture, TextureSpec foregroundTexture) {
+        this.backgroundTexture = backgroundTexture;
+        this.foregroundTexture = foregroundTexture;
+        markLayoutDirty();
+        return this;
     }
 
     public ProgressBar direction(Direction direction) {
@@ -44,20 +72,39 @@ public class ProgressBar extends UIElement {
         return this;
     }
 
-    public ProgressBar colors(int trackColor, int fillColor) {
-        this.trackColor = trackColor;
-        this.fillColor = fillColor;
+    /**
+     * Start angle in degrees for {@link Direction#RADIAL_CW} / {@link Direction#RADIAL_CCW}.
+     * {@code 0} = 12 o'clock (top), {@code 90} = 3 o'clock (right), {@code 180} = 6 o'clock, {@code 270} = 9 o'clock.
+     */
+    public ProgressBar startAngle(float degrees) {
+        this.startAngleDeg = degrees;
         return this;
     }
 
-    public ProgressBar borderColor(int borderColor) {
-        this.borderColor = borderColor;
+    public ProgressBar backgroundTint(int argb) {
+        this.backgroundTint = argb;
         return this;
     }
 
-    public ProgressBar fillDrawable(IDrawable fillDrawable) {
-        this.fillDrawable = fillDrawable;
+    public ProgressBar foregroundTint(int argb) {
+        this.foregroundTint = argb;
         return this;
+    }
+
+    public Direction direction() {
+        return direction;
+    }
+
+    public float startAngle() {
+        return startAngleDeg;
+    }
+
+    public TextureSpec backgroundTexture() {
+        return backgroundTexture;
+    }
+
+    public TextureSpec foregroundTexture() {
+        return foregroundTexture;
     }
 
     public float currentProgress() {
@@ -68,63 +115,83 @@ public class ProgressBar extends UIElement {
 
     @Override
     protected Size onMeasure(Constraints constraints) {
-        int w = constraints.hasBoundedWidth() ? Math.min(60, constraints.maxW()) : 60;
-        int h = constraints.hasBoundedHeight() ? Math.min(10, constraints.maxH()) : 10;
+        TextureSpec ref = backgroundTexture != null ? backgroundTexture : foregroundTexture;
+        int defaultW = (ref != null && ref.uWidth() > 0) ? ref.uWidth() : 22;
+        int defaultH = (ref != null && ref.vHeight() > 0) ? ref.vHeight() : 16;
+        int w = constraints.hasBoundedWidth() ? Math.min(defaultW, constraints.maxW()) : defaultW;
+        int h = constraints.hasBoundedHeight() ? Math.min(defaultH, constraints.maxH()) : defaultH;
         return new Size(w, h);
     }
 
     @Override
     protected void onRender(IUICanvas canvas) {
-        var t = canvas.theme();
-        int tc = trackColor != null ? trackColor : t.progressTrack();
-        int bc = borderColor != null ? borderColor : t.panelBorder();
-        int fc = fillColor != null ? fillColor : t.progressFill();
+        int x = globalRect.x();
+        int y = globalRect.y();
+        int w = globalRect.width();
+        int h = globalRect.height();
+        if (w <= 0 || h <= 0) return;
 
-        if (background == null) {
-            if (trackColor != null || borderColor != null
-                    || !canvas.drawThemed(xyz.eaker.etuilib.render.ThemeSlot.PROGRESS_TRACK, globalRect.x(), globalRect.y(), globalRect.width(), globalRect.height(), effectiveTint())) {
-                canvas.fillRect(globalRect.x(), globalRect.y(), globalRect.width(), globalRect.height(), tc);
-                canvas.drawBorder(globalRect.x(), globalRect.y(), globalRect.width(), globalRect.height(), bc);
-            }
+        int nodeTint = effectiveTint();
+        if (backgroundTexture != null) {
+            canvas.drawTexture(backgroundTexture, x, y, w, h, TextureSpec.multiplyArgb(backgroundTint, nodeTint));
         }
 
         float p = currentProgress();
-        if (p <= 0f) return;
+        if (p <= 0f || foregroundTexture == null) return;
 
-        int innerX = globalRect.x() + 1;
-        int innerY = globalRect.y() + 1;
-        int innerW = Math.max(0, globalRect.width() - 2);
-        int innerH = Math.max(0, globalRect.height() - 2);
-        if (innerW == 0 || innerH == 0) return;
+        int fgTint = TextureSpec.multiplyArgb(foregroundTint, nodeTint);
+        if (p >= 1f) {
+            canvas.drawTexture(foregroundTexture, x, y, w, h, fgTint);
+            return;
+        }
 
-        Rect fillRect = switch (direction) {
-            case LEFT_TO_RIGHT -> new Rect(innerX, innerY, Math.round(innerW * p), innerH);
+        int srcW = foregroundTexture.uWidth();
+        int srcH = foregroundTexture.vHeight();
+        switch (direction) {
+            case LEFT_TO_RIGHT -> {
+                int dstW = Math.round(w * p);
+                int regW = Math.round(srcW * p);
+                if (dstW > 0 && regW > 0) {
+                    canvas.drawTextureRegion(foregroundTexture, x, y, dstW, h, 0, 0, regW, srcH, fgTint);
+                }
+            }
             case RIGHT_TO_LEFT -> {
-                int fw = Math.round(innerW * p);
-                yield new Rect(innerX + innerW - fw, innerY, fw, innerH);
+                int dstW = Math.round(w * p);
+                int regW = Math.round(srcW * p);
+                if (dstW > 0 && regW > 0) {
+                    canvas.drawTextureRegion(
+                            foregroundTexture,
+                            x + (w - dstW), y, dstW, h,
+                            srcW - regW, 0, regW, srcH,
+                            fgTint
+                    );
+                }
             }
-            case TOP_TO_BOTTOM -> new Rect(innerX, innerY, innerW, Math.round(innerH * p));
+            case TOP_TO_BOTTOM -> {
+                int dstH = Math.round(h * p);
+                int regH = Math.round(srcH * p);
+                if (dstH > 0 && regH > 0) {
+                    canvas.drawTextureRegion(foregroundTexture, x, y, w, dstH, 0, 0, srcW, regH, fgTint);
+                }
+            }
             case BOTTOM_TO_TOP -> {
-                int fh = Math.round(innerH * p);
-                yield new Rect(innerX, innerY + innerH - fh, innerW, fh);
+                int dstH = Math.round(h * p);
+                int regH = Math.round(srcH * p);
+                if (dstH > 0 && regH > 0) {
+                    canvas.drawTextureRegion(
+                            foregroundTexture,
+                            x, y + (h - dstH), w, dstH,
+                            0, srcH - regH, srcW, regH,
+                            fgTint
+                    );
+                }
             }
-        };
-
-        if (fillRect.width() <= 0 || fillRect.height() <= 0) return;
-        if (fillDrawable != null) {
-            fillDrawable.draw(canvas, fillRect);
-        } else {
-            var fillTex = t.texture(xyz.eaker.etuilib.render.ThemeSlot.PROGRESS_FILL);
-            if (fillTex != null) {
-                int fillTint = fillColor != null ? fillColor : t.tint(xyz.eaker.etuilib.render.ThemeSlot.PROGRESS_FILL);
-                canvas.drawTexture(
-                        fillTex,
-                        fillRect.x(), fillRect.y(), fillRect.width(), fillRect.height(),
-                        xyz.eaker.etuilib.render.TextureSpec.multiplyArgb(fillTint, effectiveTint())
-                );
-            } else {
-                canvas.fillRect(fillRect.x(), fillRect.y(), fillRect.width(), fillRect.height(), fc);
-            }
+            case RADIAL_CW -> canvas.drawTextureRadial(
+                    foregroundTexture, x, y, w, h, p, startAngleDeg, true, fgTint
+            );
+            case RADIAL_CCW -> canvas.drawTextureRadial(
+                    foregroundTexture, x, y, w, h, p, startAngleDeg, false, fgTint
+            );
         }
     }
 }

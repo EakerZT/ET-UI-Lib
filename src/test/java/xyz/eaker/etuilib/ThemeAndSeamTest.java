@@ -410,4 +410,71 @@ class ThemeAndSeamTest {
         root.renderBase(spyCanvas);
         assertEquals(List.of(0xFFFF0000), drawnColors, "Dynamic icon supplier should switch icon on next render");
     }
+
+    @Test
+    void texturedProgressBarSupportsLinearRegionCropAndRadialSweepModes() {
+        TextureSpec empty = TextureSpec.full("mymod:textures/gui/arrow_empty.png", 22, 16);
+        TextureSpec full = TextureSpec.full("mymod:textures/gui/arrow_full.png", 22, 16);
+        State<Float> progress = State.of(0.5f);
+
+        xyz.eaker.etuilib.widget.ProgressBar bar = UI.progressBar(progress, empty, full)
+                .direction(xyz.eaker.etuilib.widget.ProgressBar.Direction.LEFT_TO_RIGHT);
+
+        UIRoot root = new UIRoot(UI.column(bar));
+        root.resize(100, 100);
+        root.layoutIfNeeded();
+        assertEquals(22, bar.globalRect().width());
+        assertEquals(16, bar.globalRect().height());
+
+        List<String> events = new ArrayList<>();
+        IUICanvas spyCanvas = new IUICanvas() {
+            @Override public UITheme theme() { return UITheme.VANILLA; }
+            @Override public void fillRect(int x, int y, int width, int height, int argb) {}
+            @Override public void drawBorder(int x, int y, int width, int height, int argb) {}
+            @Override public void drawTexture(TextureSpec spec, int x, int y, int width, int height, int tintArgb) {
+                events.add("tex:" + spec.resourceId() + ":" + width + "x" + height);
+            }
+            @Override public void drawTextureRegion(TextureSpec spec, int x, int y, int width, int height,
+                                                    int uOffset, int vOffset, int regionWidth, int regionHeight, int tintArgb) {
+                events.add("region:" + x + "," + y + "," + width + "x" + height + "@" + uOffset + "," + vOffset + "," + regionWidth + "x" + regionHeight);
+            }
+            @Override public void drawTextureRadial(TextureSpec spec, int x, int y, int width, int height,
+                                                    float p, float startAngleDeg, boolean clockwise, int tintArgb) {
+                events.add("radial:" + p + ":" + startAngleDeg + ":" + clockwise);
+            }
+            @Override public void drawText(String text, int x, int y, int argb, boolean shadow) {}
+            @Override public int measureTextWidth(String text) { return text.length() * 6; }
+            @Override public int fontHeight() { return 9; }
+            @Override public void pushScissor(Rect rect) {}
+            @Override public void popScissor() {}
+            @Override public void pushTranslate(int dx, int dy) {}
+            @Override public void popTranslate() {}
+        };
+
+        // 1. LEFT_TO_RIGHT at 50%: draws empty + cropped left half (11x16 @ 0,0)
+        root.renderBase(spyCanvas);
+        assertEquals(List.of("tex:mymod:textures/gui/arrow_empty.png:22x16", "region:0,0,11x16@0,0,11x16"), events);
+
+        // 2. BOTTOM_TO_TOP at 50%: draws bottom half (y=8, h=8, vOffset=8)
+        events.clear();
+        bar.direction(xyz.eaker.etuilib.widget.ProgressBar.Direction.BOTTOM_TO_TOP);
+        root.renderBase(spyCanvas);
+        assertEquals(List.of("tex:mymod:textures/gui/arrow_empty.png:22x16", "region:0,8,22x8@0,8,22x8"), events);
+
+        // 3. RADIAL_CW with startAngle=90
+        events.clear();
+        bar.direction(xyz.eaker.etuilib.widget.ProgressBar.Direction.RADIAL_CW).startAngle(90f);
+        root.renderBase(spyCanvas);
+        assertEquals(List.of("tex:mymod:textures/gui/arrow_empty.png:22x16", "radial:0.5:90.0:true"), events);
+
+        // 4. RADIAL_CCW
+        events.clear();
+        bar.direction(xyz.eaker.etuilib.widget.ProgressBar.Direction.RADIAL_CCW).startAngle(0f);
+        root.renderBase(spyCanvas);
+        assertEquals(List.of("tex:mymod:textures/gui/arrow_empty.png:22x16", "radial:0.5:0.0:false"), events);
+
+        // SolidProgressBar still works for pure solid-color bars
+        xyz.eaker.etuilib.widget.SolidProgressBar solid = UI.solidProgressBar(progress).colors(0xFF222222, 0xFF00FF00);
+        assertEquals(0.5f, solid.currentProgress(), 0.001f);
+    }
 }

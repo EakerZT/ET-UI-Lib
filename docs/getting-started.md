@@ -106,7 +106,7 @@ public class ExampleMachineBlockEntity extends BlockEntity implements IETUIHolde
                 UI.column(col -> col.gap(6).padding(8),
                     UI.row(row -> row.gap(8).alignCross(Align.CENTER),
                         UI.slot("machine_in", "input"),
-                        UI.progressBar(progressSync.state()).size(48, 12),
+                        UI.solidProgressBar(progressSync.state()).size(48, 12),
                         UI.slot("machine_out", "output"),
                         UI.spacer(1f),
                         UI.checkbox(redstoneSync.state(), "红石控制")
@@ -271,7 +271,7 @@ public class ExampleMachineScreen extends ETContainerScreen<ExampleMachineMenu> 
                     // 机器加工区：输入槽 -> 进度条 -> 输出槽
                     UI.row(row -> row.gap(8).alignCross(Align.CENTER),
                         UI.slot("machine_in", ExampleMachineMenu.GROUP_INPUT),
-                        UI.progressBar(menu.progress.state()).size(48, 12),
+                        UI.solidProgressBar(menu.progress.state()).size(48, 12),
                         UI.slot("machine_out", ExampleMachineMenu.GROUP_OUTPUT),
                         UI.spacer(1f),
                         UI.checkbox(menu.redstoneEnabled.state(), "红石控制")

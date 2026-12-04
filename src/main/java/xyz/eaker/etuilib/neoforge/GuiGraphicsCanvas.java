@@ -1,12 +1,18 @@
 package xyz.eaker.etuilib.neoforge;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.cursor.CursorType;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.block.FluidModel;
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
+import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
@@ -15,6 +21,7 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
+import org.joml.Matrix3x2f;
 import xyz.eaker.etuilib.core.Rect;
 import xyz.eaker.etuilib.core.UICursor;
 import xyz.eaker.etuilib.render.TextureSpec;
@@ -126,6 +133,142 @@ public class GuiGraphicsCanvas implements IUICanvas {
                 spec.textureWidth(), spec.textureHeight(),
                 tintArgb
         );
+    }
+
+    @Override
+    public void drawTextureRadial(
+            TextureSpec spec,
+            int x, int y, int width, int height,
+            float progress, float startAngleDeg, boolean clockwise,
+            int tintArgb
+    ) {
+        if (spec == null || width <= 0 || height <= 0 || progress <= 0f) return;
+        float clamped = Math.min(1f, progress);
+        if (clamped >= 1f) {
+            drawTexture(spec, x, y, width, height, tintArgb);
+            return;
+        }
+        Identifier id = Identifier.parse(spec.resourceId());
+        int rx = x + offsetX;
+        int ry = y + offsetY;
+        float tw = Math.max(1, spec.textureWidth());
+        float th = Math.max(1, spec.textureHeight());
+        float u0 = spec.u() / tw;
+        float v0 = spec.v() / th;
+        float u1 = (spec.u() + spec.uWidth()) / tw;
+        float v1 = (spec.v() + spec.vHeight()) / th;
+
+        AbstractTexture texture = Minecraft.getInstance().getTextureManager().getTexture(id);
+        TextureSetup textureSetup = TextureSetup.singleTexture(texture.getTextureView(), texture.getSampler());
+        Matrix3x2f pose = new Matrix3x2f(graphics.pose());
+        ScreenRectangle scissor = graphics.peekScissorStack();
+        ScreenRectangle bounds = new ScreenRectangle(rx, ry, width, height).transformMaxBounds(pose);
+        if (scissor != null) {
+            bounds = bounds.intersection(scissor);
+        }
+        if (bounds == null) return;
+
+        graphics.submitGuiElementRenderState(new RadialTextureRenderState(
+                RenderPipelines.GUI_TEXTURED,
+                textureSetup,
+                pose,
+                rx, ry, width, height,
+                u0, v0, u1, v1,
+                clamped, startAngleDeg, clockwise,
+                tintArgb,
+                scissor,
+                bounds
+        ));
+    }
+
+    private record RadialTextureRenderState(
+            RenderPipeline pipeline,
+            TextureSetup textureSetup,
+            Matrix3x2f pose,
+            int x, int y, int width, int height,
+            float u0, float v0, float u1, float v1,
+            float progress, float startAngleDeg, boolean clockwise,
+            int color,
+            ScreenRectangle scissorArea,
+            ScreenRectangle bounds
+    ) implements GuiElementRenderState {
+
+        @Override
+        public void buildVertices(VertexConsumer consumer) {
+            float sweep = progress * 360f;
+            float startNorm = ((startAngleDeg % 360f) + 360f) % 360f;
+
+            // Collect ordered sweep offsets [0, ..., sweep] stopping at every 45/135/225/315-deg rectangle corner.
+            float[] offsets = new float[6];
+            int count = 0;
+            offsets[count++] = 0f;
+
+            float cursor = 0f;
+            while (cursor < sweep && count < 5) {
+                float nextCornerOffset = nextCornerOffset(startNorm, cursor, clockwise);
+                if (nextCornerOffset >= sweep - 1e-4f) {
+                    break;
+                }
+                offsets[count++] = nextCornerOffset;
+                cursor = nextCornerOffset;
+            }
+            offsets[count++] = sweep;
+
+            float cx = x + width * 0.5f;
+            float cy = y + height * 0.5f;
+            float cu = (u0 + u1) * 0.5f;
+            float cv = (v0 + v1) * 0.5f;
+
+            for (int i = 0; i < count - 1; i++) {
+                float degA = startNorm + (clockwise ? offsets[i] : -offsets[i]);
+                float degB = startNorm + (clockwise ? offsets[i + 1] : -offsets[i + 1]);
+                float[] pA = borderPoint(degA);
+                float[] pB = borderPoint(degB);
+
+                // Match BlitRenderState's screen-space winding order (< 0 cross product)
+                float[] v1p = clockwise ? pB : pA;
+                float[] v2p = clockwise ? pA : pB;
+
+                emitVertex(consumer, cx, cy, cu, cv);
+                emitVertex(consumer, x + v1p[0] * width, y + v1p[1] * height, lerp(u0, u1, v1p[0]), lerp(v0, v1, v1p[1]));
+                emitVertex(consumer, x + v2p[0] * width, y + v2p[1] * height, lerp(u0, u1, v2p[0]), lerp(v0, v1, v2p[1]));
+                emitVertex(consumer, x + v2p[0] * width, y + v2p[1] * height, lerp(u0, u1, v2p[0]), lerp(v0, v1, v2p[1]));
+            }
+        }
+
+        private void emitVertex(VertexConsumer consumer, float px, float py, float u, float v) {
+            consumer.addVertexWith2DPose(pose, px, py).setUv(u, v).setColor(color);
+        }
+
+        private static float lerp(float a, float b, float t) {
+            return a + (b - a) * t;
+        }
+
+        private static float nextCornerOffset(float startNorm, float currentOffset, boolean clockwise) {
+            float curAngle = startNorm + (clockwise ? currentOffset : -currentOffset);
+            float best = Float.MAX_VALUE;
+            for (int k = 0; k < 4; k++) {
+                float corner = 45f + k * 90f;
+                float delta = clockwise
+                        ? ((corner - curAngle) % 360f + 360f) % 360f
+                        : ((curAngle - corner) % 360f + 360f) % 360f;
+                if (delta <= 1e-4f) {
+                    delta = 360f;
+                }
+                if (delta < best) {
+                    best = delta;
+                }
+            }
+            return currentOffset + best;
+        }
+
+        private static float[] borderPoint(float deg) {
+            double rad = Math.toRadians(deg);
+            float dx = (float) Math.sin(rad);
+            float dy = (float) -Math.cos(rad);
+            float scale = 0.5f / Math.max(Math.abs(dx), Math.abs(dy));
+            return new float[]{0.5f + dx * scale, 0.5f + dy * scale};
+        }
     }
 
     private void drawNineSlice(Identifier id, TextureSpec spec, int x, int y, int w, int h, int tint) {

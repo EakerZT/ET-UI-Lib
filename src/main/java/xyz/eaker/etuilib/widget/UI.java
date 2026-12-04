@@ -178,12 +178,36 @@ public final class UI {
         return ScrollBar.boundTo(virtualList);
     }
 
+    public static SolidProgressBar solidProgressBar(State<Float> progress) {
+        return new SolidProgressBar(progress);
+    }
+
+    public static SolidProgressBar solidProgressBar(Supplier<Float> progressSupplier) {
+        return new SolidProgressBar(progressSupplier);
+    }
+
     public static ProgressBar progressBar(State<Float> progress) {
         return new ProgressBar(progress);
     }
 
     public static ProgressBar progressBar(Supplier<Float> progressSupplier) {
         return new ProgressBar(progressSupplier);
+    }
+
+    public static ProgressBar progressBar(
+            State<Float> progress,
+            xyz.eaker.etuilib.render.TextureSpec backgroundTexture,
+            xyz.eaker.etuilib.render.TextureSpec foregroundTexture
+    ) {
+        return new ProgressBar(progress).textures(backgroundTexture, foregroundTexture);
+    }
+
+    public static ProgressBar progressBar(
+            Supplier<Float> progressSupplier,
+            xyz.eaker.etuilib.render.TextureSpec backgroundTexture,
+            xyz.eaker.etuilib.render.TextureSpec foregroundTexture
+    ) {
+        return new ProgressBar(progressSupplier).textures(backgroundTexture, foregroundTexture);
     }
 
     public static Slider slider(State<Float> state, float min, float max) {

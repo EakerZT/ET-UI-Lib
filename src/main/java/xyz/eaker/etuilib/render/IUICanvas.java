@@ -44,6 +44,22 @@ public interface IUICanvas {
     }
 
     /**
+     * Draws a radial pie-sweep portion of a {@link TextureSpec} (clockwise or counter-clockwise)
+     * starting from {@code startAngleDeg} ({@code 0} = 12 o'clock / top-center) for normalized
+     * {@code progress} in {@code [0, 1]}. Headless test canvases inherit a fallback to {@link #drawTexture}.
+     */
+    default void drawTextureRadial(
+            TextureSpec spec,
+            int x, int y, int width, int height,
+            float progress, float startAngleDeg, boolean clockwise,
+            int tintArgb
+    ) {
+        if (progress > 0f) {
+            drawTexture(spec, x, y, width, height, tintArgb);
+        }
+    }
+
+    /**
      * Attempts to draw a themed texture slot using the active {@link UITheme}'s texture and tint.
      *
      * @return {@code true} if a texture was configured and drawn; {@code false} if caller should fall back.
