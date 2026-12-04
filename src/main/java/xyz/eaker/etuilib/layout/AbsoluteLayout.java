@@ -104,6 +104,9 @@ public class AbsoluteLayout extends UIElement {
         int availW = inner.hasBoundedWidth() ? inner.maxW() : Constraints.UNBOUNDED;
         int availH = inner.hasBoundedHeight() ? inner.maxH() : Constraints.UNBOUNDED;
 
+        boolean tightW = constraints.hasBoundedWidth() && constraints.minW() == constraints.maxW();
+        boolean tightH = constraints.hasBoundedHeight() && constraints.minH() == constraints.maxH();
+
         int maxRight = 0;
         int maxBottom = 0;
 
@@ -123,42 +126,38 @@ public class AbsoluteLayout extends UIElement {
                 maxRight = Math.max(maxRight, r.x() + s.width());
                 maxBottom = Math.max(maxBottom, r.y() + s.height());
             } else if (p instanceof Pinned pin) {
-                Integer wPinned = (pin.left() != null && pin.right() != null && inner.hasBoundedWidth())
+                Integer wPinned = (pin.left() != null && pin.right() != null && tightW)
                         ? Math.max(0, availW - pin.left() - pin.right())
                         : null;
-                Integer hPinned = (pin.top() != null && pin.bottom() != null && inner.hasBoundedHeight())
+                Integer hPinned = (pin.top() != null && pin.bottom() != null && tightH)
                         ? Math.max(0, availH - pin.top() - pin.bottom())
                         : null;
 
+                int maxChildW = wPinned != null
+                        ? wPinned
+                        : (inner.hasBoundedWidth()
+                                ? Math.max(0, availW - (pin.left() != null ? pin.left() : 0) - (pin.right() != null ? pin.right() : 0))
+                                : Constraints.UNBOUNDED);
+                int maxChildH = hPinned != null
+                        ? hPinned
+                        : (inner.hasBoundedHeight()
+                                ? Math.max(0, availH - (pin.top() != null ? pin.top() : 0) - (pin.bottom() != null ? pin.bottom() : 0))
+                                : Constraints.UNBOUNDED);
+
                 Constraints childConstraints = new Constraints(
                         wPinned != null ? wPinned : 0,
-                        wPinned != null ? wPinned : availW,
+                        maxChildW,
                         hPinned != null ? hPinned : 0,
-                        hPinned != null ? hPinned : availH
+                        maxChildH
                 );
                 Size s = child.measure(childConstraints);
 
-                int x;
-                if (pin.left() != null) {
-                    x = pin.left();
-                } else if (pin.right() != null && inner.hasBoundedWidth()) {
-                    x = Math.max(0, availW - pin.right() - s.width());
-                } else {
-                    x = 0;
-                }
-
-                int y;
-                if (pin.top() != null) {
-                    y = pin.top();
-                } else if (pin.bottom() != null && inner.hasBoundedHeight()) {
-                    y = Math.max(0, availH - pin.bottom() - s.height());
-                } else {
-                    y = 0;
-                }
-
-                resolvedRects.put(child, new Rect(x, y, s.width(), s.height()));
-                maxRight = Math.max(maxRight, x + s.width());
-                maxBottom = Math.max(maxBottom, y + s.height());
+                int leftPad = pin.left() != null ? pin.left() : 0;
+                int rightPad = pin.right() != null ? pin.right() : 0;
+                int topPad = pin.top() != null ? pin.top() : 0;
+                int bottomPad = pin.bottom() != null ? pin.bottom() : 0;
+                maxRight = Math.max(maxRight, leftPad + s.width() + rightPad);
+                maxBottom = Math.max(maxBottom, topPad + s.height() + bottomPad);
             } else if (p instanceof FixedPos fp) {
                 int maxChildW = inner.hasBoundedWidth() ? Math.max(0, availW - fp.x()) : Constraints.UNBOUNDED;
                 int maxChildH = inner.hasBoundedHeight() ? Math.max(0, availH - fp.y()) : Constraints.UNBOUNDED;
@@ -169,8 +168,6 @@ public class AbsoluteLayout extends UIElement {
             }
         }
 
-        boolean tightW = constraints.hasBoundedWidth() && constraints.minW() == constraints.maxW();
-        boolean tightH = constraints.hasBoundedHeight() && constraints.minH() == constraints.maxH();
         int desiredW = tightW ? constraints.maxW() : maxRight + padding.horizontal();
         int desiredH = tightH ? constraints.maxH() : maxBottom + padding.vertical();
         return new Size(desiredW, desiredH);
@@ -178,10 +175,34 @@ public class AbsoluteLayout extends UIElement {
 
     @Override
     protected void onLayout(int globalX, int globalY) {
+        int innerW = Math.max(0, measuredSize.width() - padding.horizontal());
+        int innerH = Math.max(0, measuredSize.height() - padding.vertical());
         for (UIElement child : children) {
             if (!child.isVisible()) continue;
-            Rect r = resolvedRects.getOrDefault(child, Rect.ZERO);
-            child.layout(padding.left() + r.x(), padding.top() + r.y(), globalX, globalY);
+            IPlacement p = placements.getOrDefault(child, new FixedPos(0, 0));
+            if (p instanceof Pinned pin) {
+                Size s = child.measuredSize();
+                int x;
+                if (pin.left() != null) {
+                    x = pin.left();
+                } else if (pin.right() != null) {
+                    x = Math.max(0, innerW - pin.right() - s.width());
+                } else {
+                    x = 0;
+                }
+                int y;
+                if (pin.top() != null) {
+                    y = pin.top();
+                } else if (pin.bottom() != null) {
+                    y = Math.max(0, innerH - pin.bottom() - s.height());
+                } else {
+                    y = 0;
+                }
+                child.layout(padding.left() + x, padding.top() + y, globalX, globalY);
+            } else {
+                Rect r = resolvedRects.getOrDefault(child, Rect.ZERO);
+                child.layout(padding.left() + r.x(), padding.top() + r.y(), globalX, globalY);
+            }
         }
     }
 }

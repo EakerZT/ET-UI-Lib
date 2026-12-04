@@ -5,17 +5,59 @@ import xyz.eaker.etuilib.core.Constraints;
 import xyz.eaker.etuilib.core.Size;
 import xyz.eaker.etuilib.core.UIElement;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+
 /**
  * Overlapping stack container (like Flutter Stack / Android FrameLayout).
+ * Supports per-child 2D alignment via {@link #put(UIElement, Align, Align)}.
  */
 public class Stack extends UIElement {
 
+    private record StackAlign(Align x, Align y) {}
+
     private Align defaultAlign = Align.START;
+    private final Map<UIElement, StackAlign> childAlignments = new HashMap<>();
 
     public Stack align(Align align) {
-        this.defaultAlign = align;
+        this.defaultAlign = align != null ? align : Align.START;
         markLayoutDirty();
         return this;
+    }
+
+    public Stack put(UIElement child) {
+        Objects.requireNonNull(child, "child must not be null");
+        if (!children.contains(child)) {
+            addChild(child);
+        }
+        return this;
+    }
+
+    public Stack put(UIElement child, Align alignX, Align alignY) {
+        Objects.requireNonNull(child, "child must not be null");
+        childAlignments.put(child, new StackAlign(
+                alignX != null ? alignX : defaultAlign,
+                alignY != null ? alignY : defaultAlign
+        ));
+        if (!children.contains(child)) {
+            addChild(child);
+        } else {
+            markLayoutDirty();
+        }
+        return this;
+    }
+
+    @Override
+    public boolean removeChild(UIElement child) {
+        childAlignments.remove(child);
+        return super.removeChild(child);
+    }
+
+    @Override
+    public void clearChildren() {
+        childAlignments.clear();
+        super.clearChildren();
     }
 
     @Override
@@ -38,15 +80,18 @@ public class Stack extends UIElement {
         int innerH = Math.max(0, measuredSize.height() - padding.vertical());
         for (UIElement child : children) {
             if (!child.isVisible()) continue;
-            Align align = child.alignSelf() != null ? child.alignSelf() : defaultAlign;
+            StackAlign sa = childAlignments.get(child);
+            Align fallback = child.alignSelf() != null ? child.alignSelf() : defaultAlign;
+            Align ax = sa != null ? sa.x() : fallback;
+            Align ay = sa != null ? sa.y() : fallback;
             int cw = child.measuredSize().width();
             int ch = child.measuredSize().height();
-            int x = switch (align) {
+            int x = switch (ax) {
                 case CENTER -> padding.left() + (innerW - cw) / 2;
                 case END -> padding.left() + innerW - cw - child.margin().right();
                 case START, STRETCH -> padding.left() + child.margin().left();
             };
-            int y = switch (align) {
+            int y = switch (ay) {
                 case CENTER -> padding.top() + (innerH - ch) / 2;
                 case END -> padding.top() + innerH - ch - child.margin().bottom();
                 case START, STRETCH -> padding.top() + child.margin().top();

@@ -66,6 +66,13 @@ public final class UI {
         return s;
     }
 
+    public static Stack stack(Consumer<Stack> config, UIElement... children) {
+        Stack s = new Stack();
+        config.accept(s);
+        s.addChildren(children);
+        return s;
+    }
+
     public static AbsoluteLayout absolute() {
         return new AbsoluteLayout();
     }
@@ -223,8 +230,16 @@ public final class UI {
         return new CollapsiblePanel(title, icon, body);
     }
 
+    public static CollapsiblePanel richCollapsiblePanel(Object richTitle, IDrawable icon, UIElement body) {
+        return CollapsiblePanel.ofRich(richTitle, icon, body);
+    }
+
     public static Dialog dialog(String title, UIElement content) {
         return new Dialog(title, content);
+    }
+
+    public static Dialog richDialog(Object richTitle, UIElement content) {
+        return Dialog.ofRich(richTitle, content);
     }
 
     public static PlayerInventoryWidget playerInventory() {

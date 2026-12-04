@@ -23,6 +23,18 @@ public class CollapsiblePanel extends Column {
     }
 
     public CollapsiblePanel(String title, IDrawable icon, UIElement body, State<Boolean> expandedState) {
+        this(title, null, icon, body, expandedState);
+    }
+
+    public static CollapsiblePanel ofRich(Object richTitle, IDrawable icon, UIElement body) {
+        return new CollapsiblePanel(null, richTitle, icon, body, State.of(false));
+    }
+
+    public static CollapsiblePanel ofRich(Object richTitle, IDrawable icon, UIElement body, State<Boolean> expandedState) {
+        return new CollapsiblePanel(null, richTitle, icon, body, expandedState);
+    }
+
+    private CollapsiblePanel(String title, Object richTitle, IDrawable icon, UIElement body, State<Boolean> expandedState) {
         this.expanded = expandedState != null ? expandedState : State.of(false);
         padding(4);
         gap(4);
@@ -32,10 +44,14 @@ public class CollapsiblePanel extends Column {
         this.toggleButton = new Button();
         if (icon != null) {
             this.toggleButton.icon(icon).size(18, 18);
+        } else if (richTitle != null) {
+            this.toggleButton.richText(richTitle);
         } else {
             this.toggleButton.text(() -> (expanded.get() ? "▼ " : "▶ ") + (title != null ? title : ""));
         }
-        if (title != null && !title.isEmpty()) {
+        if (richTitle != null) {
+            this.toggleButton.richTooltip(() -> java.util.List.of(richTitle));
+        } else if (title != null && !title.isEmpty()) {
             this.toggleButton.tooltip(title);
         }
         this.toggleButton.selectedWhen(this.expanded::get)
@@ -43,7 +59,11 @@ public class CollapsiblePanel extends Column {
 
         Row header = new Row().alignCross(Align.CENTER).gap(4);
         header.addChild(toggleButton);
-        if (icon != null && title != null && !title.isEmpty()) {
+        if (icon != null && richTitle != null) {
+            Label titleLabel = Label.ofRich(richTitle);
+            titleLabel.visibleWhen(this.expanded::get);
+            header.addChild(titleLabel);
+        } else if (icon != null && title != null && !title.isEmpty()) {
             Label titleLabel = new Label(title);
             titleLabel.visibleWhen(this.expanded::get);
             header.addChild(titleLabel);

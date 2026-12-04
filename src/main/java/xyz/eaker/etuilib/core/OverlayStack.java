@@ -187,22 +187,30 @@ public class OverlayStack {
     }
 
     /**
-     * Dismisses dismissible popovers when clicking outside them.
-     * Returns true if any popover was dismissed.
+     * Dismisses dismissible pinned tooltips and popovers when clicking outside them.
+     * Returns true if any overlay was dismissed.
      */
     public boolean dismissOutsideClick(double mx, double my) {
-        List<OverlayEntry> popovers = layers.get(OverlayLayer.POPOVER);
-        if (popovers.isEmpty()) return false;
+        boolean dismissedAny = dismissOutsideClickInLayer(OverlayLayer.TOOLTIP, mx, my);
+        if (dismissedAny) {
+            return true;
+        }
+        return dismissOutsideClickInLayer(OverlayLayer.POPOVER, mx, my);
+    }
+
+    private boolean dismissOutsideClickInLayer(OverlayLayer layer, double mx, double my) {
+        List<OverlayEntry> list = layers.get(layer);
+        if (list.isEmpty()) return false;
 
         boolean dismissedAny = false;
-        for (int i = popovers.size() - 1; i >= 0; i--) {
-            OverlayEntry entry = popovers.get(i);
+        for (int i = list.size() - 1; i >= 0; i--) {
+            OverlayEntry entry = list.get(i);
             if (!entry.dismissOnOutsideClick()) continue;
             if (!entry.content().globalRect().contains(mx, my)) {
                 remove(entry);
                 dismissedAny = true;
             } else {
-                // Clicked inside this popover; stop dismissing lower popovers
+                // Clicked inside this overlay; stop dismissing lower overlays
                 break;
             }
         }

@@ -52,6 +52,7 @@ public class TextField extends UIElement {
     private Consumer<String> onSubmit;
     private Runnable onCancel;
     private String placeholder = "";
+    private Object richPlaceholder;
     private boolean clearOnRightClick = true;
     private int maxLength = 64;
     private int selectionColor = 0x802F72A8;
@@ -77,7 +78,13 @@ public class TextField extends UIElement {
     }
 
     public TextField placeholder(String placeholder) {
+        this.richPlaceholder = null;
         this.placeholder = placeholder != null ? placeholder : "";
+        return this;
+    }
+
+    public TextField richPlaceholder(Object component) {
+        this.richPlaceholder = component;
         return this;
     }
 
@@ -188,7 +195,7 @@ public class TextField extends UIElement {
         clampCaret(text.length());
         ensureCaretVisible(text);
 
-        boolean showingPlaceholder = text.isEmpty() && !focused && !placeholder.isEmpty();
+        boolean showingPlaceholder = text.isEmpty() && !focused && (richPlaceholder != null || !placeholder.isEmpty());
         String display = showingPlaceholder ? placeholder : text;
         int color = showingPlaceholder ? t.inputPlaceholder() : t.inputText();
 
@@ -214,7 +221,11 @@ public class TextField extends UIElement {
         }
 
         // 2. Text / placeholder
-        canvas.drawText(display, drawX, drawY, color, false);
+        if (showingPlaceholder && richPlaceholder != null) {
+            canvas.drawRichText(richPlaceholder, drawX, drawY, color, false);
+        } else {
+            canvas.drawText(display, drawX, drawY, color, false);
+        }
 
         // 3. Blinking beam caret (500ms period)
         if (focused && ((System.currentTimeMillis() - lastBlinkResetMs) / 500L) % 2L == 0L) {

@@ -56,7 +56,7 @@ UI.window(frame -> {
 | :--- | :--- | :--- |
 | **`Label`** | `UI.label(String)`<br>`UI.label(Supplier<String>)`<br>`UI.richLabel(Object)`<br>`UI.richLabel(Supplier<?>)` | `.text(...)` / `.richText(...)`<br>`.wrap(boolean)` / `.lineGap(int)` / `.textAlign(Align)`<br>`.color(int argb)` / `.color(IntSupplier)`<br>`.shadow(boolean)` |
 | **`Button`** | `UI.button(String)`<br>`UI.richButton(Object)`<br>`UI.iconButton(IDrawable)` | `.style(Button.Style.TEXT \| ICON)`<br>`.icon(IDrawable)` / `.iconPadding(int)` / `.iconSize(w, h)`<br>`.selectedWhen(BooleanSupplier)` / `.selectionMode(boolean)`<br>`.onlyWhen(BooleanSupplier)`（条件触发点击）<br>`.playSoundOnClick(boolean)` / `.hoverOverlay(IDrawable)`<br>`.onClick(Consumer<IUIEvent.MouseClick>)` |
-| **`TextField`** | `UI.textField(State<String>)` | `.maxLength(int)` / `.placeholder(String)`<br>`.numericOnly()` / `.validator(Predicate<String>)`<br>`.clearOnRightClick(boolean)`<br>`.borderColor(Integer)` / `.selectionColor(int)`<br>`.onSubmit(Consumer<String>)` / `.onCancel(Runnable)` |
+| **`TextField`** | `UI.textField(State<String>)` | `.maxLength(int)` / `.placeholder(String)` / `.richPlaceholder(Object)`<br>`.numericOnly()` / `.validator(Predicate<String>)`<br>`.clearOnRightClick(boolean)`<br>`.borderColor(Integer)` / `.selectionColor(int)`<br>`.onSubmit(Consumer<String>)` / `.onCancel(Runnable)` |
 | **`InlineEditableLabel`** | `UI.inlineEditableLabel(State<String>)` | 双击或触发 `beginEdit()` 切换为内联输入框 + 确认/取消按钮<br>`.inputWidth(int)` / `.maxLength(int)` / `.validator(...)` / `.onCommit(Consumer<String>)` |
 | **`ProgressBar`** | `UI.progressBar(State<Float>)`<br>`UI.progressBar(Supplier<Float>)` | 接收 `[0.0, 1.0]` 归一化进度<br>`.direction(LEFT_TO_RIGHT \| RIGHT_TO_LEFT \| BOTTOM_TO_TOP \| TOP_TO_BOTTOM)`<br>`.colors(track, fill)` / `.borderColor(int)` / `.fillDrawable(IDrawable)` |
 | **`ScrollBar`** | `UI.scrollBar(State<Float>)`<br>`UI.scrollBar(ScrollView)`<br>`UI.scrollBar(VirtualScrollList<?>)` | `.thumbHeight(int)`<br>右侧耳廓快捷封装：`UI.scrollBarEar(scrollView, height)` / `UI.scrollBarEar(virtualList, height)` |
@@ -80,9 +80,9 @@ UI.window(frame -> {
 | 控件 | DSL 工厂 | 说明与关键方法 |
 | :--- | :--- | :--- |
 | **`DisplayPanel`** | `UI.displayPanel()`<br>`UI.displayPanel(boolean scrollable)` | 多行信息展示板（机器状态/日志等）；`.addLine(UIElement)` / `.clearLines()` / `.scrollView()` |
-| **`CollapsiblePanel`** | `UI.collapsiblePanel(title, icon, body)` | 可折叠抽屉面板；支持外部 `State<Boolean> expandedState`，`.toggle()` / `.setExpanded(boolean)` |
-| **`Dialog`** | `UI.dialog(title, content)` | 居中模态对话框；`dialog.openIn(uiRoot)` / `dialog.openIn(uiRoot, onDismiss)` / `dialog.close()` |
-| **`ChoicePopover<T>`** | `UI.choicePopover(options, cols, cellW, cellH, currentSupplier, onSelect)` | 网格图标/文字选择气泡；构造选项用 `ChoicePopover.Option.ofIcon(...)` / `ofText(...)`；打开用 `popover.openAnchored(uiRoot, anchor, placement)` |
+| **`CollapsiblePanel`** | `UI.collapsiblePanel(title, icon, body)`<br>`UI.richCollapsiblePanel(richTitle, icon, body)` | 可折叠抽屉面板；支持外部 `State<Boolean> expandedState`，`.toggle()` / `.setExpanded(boolean)` |
+| **`Dialog`** | `UI.dialog(title, content)`<br>`UI.richDialog(richTitle, content)` | 居中模态对话框；`dialog.openIn(uiRoot)` / `dialog.openIn(uiRoot, onDismiss)` / `dialog.close()` |
+| **`ChoicePopover<T>`** | `UI.choicePopover(options, cols, cellW, cellH, currentSupplier, onSelect)` | 网格图标/文字选择气泡；构造选项用 `ChoicePopover.Option.ofIcon(...)` / `ofRichIcon(...)` / `ofText(...)` / `ofRichText(...)`；打开用 `popover.openAnchored(uiRoot, anchor, placement)` |
 | **`VirtualScrollList<T>`** | `UI.virtualScrollList(ObservableList<T>, (idx, item) -> UIElement)` | **虚拟化滚动列表**：仅挂载可视窗口内的行，支持上万条数据流畅滚动。<br>`.columns(int)` / `.rowHeight(int)` / `.gap(colGap, rowGap)` / `.scrollStep(int)` |
 | **`PagedGrid<T>`** | `UI.pagedGrid(ObservableList<T> \| Supplier<List<T>>, (idx, item) -> UIElement)` | **分页网格**（专为 JIV 物品栏/书签栏设计）：支持动态避让矩形 `.exclusionRects(Supplier<List<Rect>>)`、滚轮翻页 `.wheelPaging(boolean)`、首尾循环 `.wrapPages(boolean)`、`nextPage()` / `prevPage()` / `currentPageState()` / `totalPagesState()` |
 

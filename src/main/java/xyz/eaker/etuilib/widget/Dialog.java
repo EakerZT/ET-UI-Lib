@@ -19,12 +19,19 @@ public class Dialog extends Column {
     private OverlayEntry activeEntry;
 
     public Dialog(String title, UIElement content) {
+        this(new Label(title != null ? title : ""), content);
+    }
+
+    public static Dialog ofRich(Object richTitle, UIElement content) {
+        return new Dialog(Label.ofRich(richTitle != null ? richTitle : ""), content);
+    }
+
+    private Dialog(Label titleLabel, UIElement content) {
         padding(6);
         gap(6);
         occupiesScreenSpace(true);
         background((canvas, r) -> canvas.drawStandardPanel(r.x(), r.y(), r.width(), r.height(), effectiveTint()));
 
-        Label titleLabel = new Label(title != null ? title : "");
         this.closeButton = new Button("×");
         this.closeButton.size(16, 16)
                 .tooltip("关闭")

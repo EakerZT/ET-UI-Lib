@@ -453,6 +453,48 @@ public class UIRoot {
         ));
     }
 
+    /**
+     * Opens a non-modal interactive pinned tooltip overlay anchored near {@code anchor}
+     * (e.g. JEI/JIV Shift-pinned multi-ingredient tooltip). Suppresses underlying hover tooltips
+     * while open, while still allowing secondary hover tooltips for elements inside {@code content}.
+     */
+    public OverlayEntry openPinnedTooltip(
+            UIElement anchor,
+            PopoverPlacement placement,
+            UIElement content,
+            Runnable onDismiss
+    ) {
+        return openPinnedTooltip(anchor::globalRect, placement, 4, content, onDismiss);
+    }
+
+    public OverlayEntry openPinnedTooltip(
+            Supplier<Rect> anchorSupplier,
+            PopoverPlacement placement,
+            int offset,
+            UIElement content,
+            Runnable onDismiss
+    ) {
+        return overlays.push(new OverlayEntry(
+                OverlayLayer.TOOLTIP,
+                content,
+                anchorSupplier,
+                placement,
+                offset,
+                true,
+                false,
+                false,
+                onDismiss
+        ));
+    }
+
+    public boolean hasPinnedTooltip() {
+        return overlays.hasOverlays(OverlayLayer.TOOLTIP);
+    }
+
+    public void closePinnedTooltips() {
+        overlays.clear(OverlayLayer.TOOLTIP);
+    }
+
     public void closeTopPopover() {
         List<OverlayEntry> popovers = overlays.entries(OverlayLayer.POPOVER);
         if (!popovers.isEmpty()) {
@@ -633,10 +675,14 @@ public class UIRoot {
     }
 
     public boolean onKeyDown(int keyCode, int scanCode, int modifiers) {
-        // ESC cancels active drag first, then closes top-most popover/dialog (LIFO)
+        // ESC cancels active drag first, then pinned tooltips, then top-most popover/dialog (LIFO)
         if (keyCode == 256) {
             if (activeDrag != null) {
                 cancelDrag();
+                return true;
+            }
+            if (overlays.hasOverlays(OverlayLayer.TOOLTIP)) {
+                closePinnedTooltips();
                 return true;
             }
             if (overlays.hasOverlays(OverlayLayer.POPOVER)) {
@@ -734,6 +780,11 @@ public class UIRoot {
     }
 
     private void renderHoveredTooltip(IUICanvas canvas) {
+        // When a pinned interactive tooltip is open, suppress underlying hover tooltips
+        // and only render secondary tooltips for elements inside the pinned tooltip itself.
+        if (overlays.hasOverlays(OverlayLayer.TOOLTIP) && !isInsideOverlayLayer(hoveredElement, OverlayLayer.TOOLTIP)) {
+            return;
+        }
         int mx = (int) Math.round(lastMouseX);
         int my = (int) Math.round(lastMouseY);
 
@@ -787,6 +838,21 @@ public class UIRoot {
             canvas.drawText(lines.get(i), tx + padX, y, i == 0 ? t.tooltipText() : t.tooltipSubText(), true);
             y += lineH + lineGap;
         }
+    }
+
+    private boolean isInsideOverlayLayer(UIElement element, OverlayLayer layer) {
+        if (element == null) return false;
+        for (OverlayEntry entry : overlays.entries(layer)) {
+            UIElement rootContent = entry.content();
+            UIElement cur = element;
+            while (cur != null) {
+                if (cur == rootContent) {
+                    return true;
+                }
+                cur = cur.parent();
+            }
+        }
+        return false;
     }
 
     private void dispatchBubble(UIElement target, IUIEvent event) {

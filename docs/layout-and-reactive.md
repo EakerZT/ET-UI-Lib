@@ -65,7 +65,7 @@
 | **`Row`** | `UI.row(children...)`<br>`UI.row(cfg, children...)` | `.gap(int)`<br>`.alignCross(Align)` | 水平排列；支持子元素 `.weight(f)` 弹性伸缩与 `.alignSelf(Align)` |
 | **`Column`** | `UI.column(children...)`<br>`UI.column(cfg, children...)` | `.gap(int)`<br>`.alignCross(Align)` | 垂直排列；支持子元素 `.weight(f)` 与 `.alignSelf(Align)` |
 | **`Grid`** | `UI.grid(cfg, children...)` | `.columns(int)`<br>`.cellSize(w, h)`<br>`.gap(gapX, gapY)` | 固定列数与单元格尺寸的网格布局（如 `9` 列 `18x18` 物品槽） |
-| **`Stack`** | `UI.stack(children...)` | `.align(Align)` | 叠层容器，子元素按 `zIndex` 与添加顺序叠加 |
+| **`Stack`** | `UI.stack(children...)`<br>`UI.stack(cfg, children...)` | `.align(Align)`<br>`.put(child)`<br>`.put(child, alignX, alignY)` | 叠层容器，支持单子元素二维九宫格对齐（如右上角 `Align.END, Align.START`），按 `zIndex` 与添加顺序叠加 |
 | **`AbsoluteLayout`** | `UI.absolute()`<br>`UI.absolute(cfg)` | `.put(child, x, y)`<br>`.put(child, Supplier<Rect>)`<br>`.putPinned(child, left, top, right, bottom)`<br>`.setPosition(child, x, y)` | 绝对定位 / 四边钉选 / 动态矩形定位（适合配方连线、自定义画布、屏幕边缘停靠） |
 | **`ScrollView`** | `UI.scrollView(cfg, children...)` | `.scrollStep(int px)`<br>`.scrollOffsetState()`<br>`.canScroll()` / `.maxScroll()`<br>`.scrollProgress()` / `.setScrollProgress(f)` | 垂直滚动容器（自动开启裁剪）；可配合 `UI.scrollBar(sv)` 或 `UI.scrollBarEar(sv, h)` 双向绑定 |
 | **`Spacer`** | `UI.spacer()`<br>`UI.spacer(weight)` | 继承 `UIElement`（默认 `hitTestable(false)`） | 空白占位符，默认 `weight = 1f` 用于将后续元素推至边缘 |

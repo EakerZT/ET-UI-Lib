@@ -19,13 +19,25 @@ import java.util.function.Supplier;
  */
 public class ChoicePopover<T> extends Grid {
 
-    public record Option<T>(T value, String label, IDrawable icon, String tooltip) {
+    public record Option<T>(T value, String label, Object richLabel, IDrawable icon, String tooltip, Object richTooltip) {
+        public Option(T value, String label, IDrawable icon, String tooltip) {
+            this(value, label, null, icon, tooltip, null);
+        }
+
         public static <T> Option<T> ofIcon(T value, IDrawable icon, String tooltip) {
-            return new Option<>(value, null, icon, tooltip);
+            return new Option<>(value, null, null, icon, tooltip, null);
+        }
+
+        public static <T> Option<T> ofRichIcon(T value, IDrawable icon, Object richTooltip) {
+            return new Option<>(value, null, null, icon, null, richTooltip);
         }
 
         public static <T> Option<T> ofText(T value, String label, String tooltip) {
-            return new Option<>(value, label, null, tooltip);
+            return new Option<>(value, label, null, null, tooltip, null);
+        }
+
+        public static <T> Option<T> ofRichText(T value, Object richLabel, Object richTooltip) {
+            return new Option<>(value, null, richLabel, null, null, richTooltip);
         }
     }
 
@@ -52,10 +64,14 @@ public class ChoicePopover<T> extends Grid {
             if (opt.icon() != null) {
                 btn.icon(opt.icon());
             }
-            if (opt.label() != null && !opt.label().isEmpty()) {
+            if (opt.richLabel() != null) {
+                btn.richText(opt.richLabel());
+            } else if (opt.label() != null && !opt.label().isEmpty()) {
                 btn.text(opt.label());
             }
-            if (opt.tooltip() != null && !opt.tooltip().isEmpty()) {
+            if (opt.richTooltip() != null) {
+                btn.richTooltip(() -> List.of(opt.richTooltip()));
+            } else if (opt.tooltip() != null && !opt.tooltip().isEmpty()) {
                 btn.tooltip(opt.tooltip());
             }
             btn.selectedWhen(() -> currentValueSupplier != null && Objects.equals(currentValueSupplier.get(), opt.value()))

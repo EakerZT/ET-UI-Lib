@@ -33,7 +33,11 @@ uiRoot.openPopover(
 // 3. 居中模态弹窗（拦截所有底层交互，默认变暗背景）
 uiRoot.openModal(modalContent, () -> { /* onDismiss */ });
 
-// 4. 关闭 Popover
+// 4. 非模态可交互固定 Tooltip（如 Shift 固定多物品提示：不遮暗背景、抑制底层普通 Tooltip、支持内部子元素二级 Tooltip）
+uiRoot.openPinnedTooltip(anchorSlot, PopoverPlacement.RIGHT, pinnedContent, () -> { /* onDismiss */ });
+uiRoot.closePinnedTooltips();
+
+// 5. 关闭 Popover
 uiRoot.closeTopPopover();
 uiRoot.closePopovers();
 ```
