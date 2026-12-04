@@ -150,8 +150,16 @@ public final class UI {
         return Button.ofRich(richTextSupplier);
     }
 
-    public static Button iconButton(IDrawable icon) {
-        return new Button().icon(icon);
+    public static IconButton iconButton() {
+        return new IconButton();
+    }
+
+    public static IconButton iconButton(IDrawable icon) {
+        return new IconButton(icon);
+    }
+
+    public static IconButton iconButton(Supplier<IDrawable> iconSupplier) {
+        return new IconButton(iconSupplier);
     }
 
     public static TextField textField(State<String> state) {
@@ -330,7 +338,22 @@ public final class UI {
     }
 
     public static UIElement scrollBarEar(VirtualScrollList<?> virtualList, int height) {
-        return wrapScrollEar(scrollBar(virtualList), height);
+        return wrapScrollEar(scrollBar(virtualList), height, false);
+    }
+
+    /**
+     * Protruding left scroll-ear panel (open right seam, for {@link WindowFrame#addLeftEar}).
+     */
+    public static UIElement leftScrollBarEar(State<Float> progress, int height) {
+        return wrapScrollEar(scrollBar(progress), height, true);
+    }
+
+    public static UIElement leftScrollBarEar(ScrollView scrollView, int height) {
+        return wrapScrollEar(scrollBar(scrollView), height, true);
+    }
+
+    public static UIElement leftScrollBarEar(VirtualScrollList<?> virtualList, int height) {
+        return wrapScrollEar(scrollBar(virtualList), height, true);
     }
 
     /**
@@ -355,28 +378,35 @@ public final class UI {
     }
 
     /**
-     * Protruding right scroll-ear panel (seamless bevel border on top/right/bottom, open left seam).
+     * Protruding scroll-ear panel (automatically uses open-right {@code LEFT_EAR} when mounted
+     * on the left side of a {@link WindowFrame}, and open-left {@code SCROLL_EAR} on the right).
      */
     public static UIElement scrollBarEar(State<Float> progress, int height) {
-        return wrapScrollEar(scrollBar(progress), height);
+        return wrapScrollEar(scrollBar(progress), height, false);
     }
 
     /**
-     * Protruding right scroll-ear panel bidirectionally bound to a ScrollView.
+     * Protruding scroll-ear panel bidirectionally bound to a ScrollView.
      */
     public static UIElement scrollBarEar(ScrollView scrollView, int height) {
-        return wrapScrollEar(scrollBar(scrollView), height);
+        return wrapScrollEar(scrollBar(scrollView), height, false);
     }
 
-    private static UIElement wrapScrollEar(ScrollBar bar, int height) {
+    private static UIElement wrapScrollEar(ScrollBar bar, int height, boolean forceLeft) {
         UIElement ear = createEarContainer();
         ear.background((canvas, r) -> {
             int tint = ear.effectiveTint();
-            if (!canvas.drawThemed(xyz.eaker.etuilib.render.ThemeSlot.SCROLL_EAR, r.x(), r.y(), r.width(), r.height(), tint)) {
+            boolean isLeftSide = forceLeft
+                    || (ear.parent() instanceof WindowFrame wf && r.x() < wf.mainPanelRect().x());
+            String slotKey = isLeftSide
+                    ? xyz.eaker.etuilib.render.ThemeSlot.LEFT_EAR
+                    : xyz.eaker.etuilib.render.ThemeSlot.SCROLL_EAR;
+            if (!canvas.drawThemed(slotKey, r.x(), r.y(), r.width(), r.height(), tint)) {
                 int overlap = canvas.theme().panelOverlap();
                 canvas.drawStandardPanel(r.x(), r.y(), r.width(), r.height(), tint);
                 if (overlap > 0) {
-                    canvas.fillRect(r.x(), r.y() + 2, overlap, r.height() - 4, canvas.theme().panelBg());
+                    int fillX = isLeftSide ? (r.right() - overlap) : r.x();
+                    canvas.fillRect(fillX, r.y() + 2, overlap, r.height() - 4, canvas.theme().panelBg());
                 }
             }
         });

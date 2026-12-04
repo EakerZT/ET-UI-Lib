@@ -103,4 +103,5 @@ public class MyScreen extends ETContainerScreen<MyMenu> {
 - Resource-pack themes: `assets/<namespace>/et_themes/<id>.json` (auto-reloaded on `F3+T` by `ThemeManager`)
 - `Drawable`: `solid(argb)`, `standardPanel([tint])`, `slot()`, `texture(spec [, tint])`, `themed(slotKey [, tint])`, `bordered(bg, border)`
 - `TextureSpec`: `full(id, w, h)`, `uv(id, tw, th, u, v, uW, vH)`, `nineSlice(id, w, h, border)`, `nineSlice(id, w, h, l, t, r, b)`, `sprite(spriteId)`
-- `ClientOverlayManager.INSTANCE.registerOverlay(ctx -> UIElement)`: Zero-Mixin overlay on any MC `Screen` with `ctx.hostOccupiedRects()`, `ctx.hoveredHostResource()`, `ctx.hostGhostDropTargets()`, `ctx.overlayRoot()`.
+- `IETUIScreen`: Minimal `UIRoot uiRoot()` interface implemented by `ETContainerScreen`, `ETScreen`, and hybrid custom screens; `UIRoot.occupiedRects()` collects `baseContent`, `SIDE_OVERLAY`, and `POPOVER`.
+- `ClientOverlayManager.INSTANCE.registerOverlay(ctx -> UIElement)`: Zero-Mixin overlay on any MC `Screen` with `ctx.hostOccupiedRects()`, `ctx.hoveredHostResource()`, `ctx.hostGhostDropTargets()`, `ctx.overlayRoot()`, plus static `ClientOverlayManager.hostOccupiedRects(Screen)` / `hoveredHostResource(Screen)` / `hostGhostDropTargets(Screen)`.

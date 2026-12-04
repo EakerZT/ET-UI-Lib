@@ -60,7 +60,7 @@ Runnable unregister = ClientOverlayManager.INSTANCE.registerOverlay(ctx -> {
         return null;
     }
 
-    // 1. 动态查询宿主界面占用区域（自动兼容 ETContainerScreen、ETScreen 与原版 AbstractContainerScreen）
+    // 1. 动态查询宿主界面占用区域（自动兼容所有 IETUIScreen 与原版 AbstractContainerScreen）
     Supplier<List<Rect>> exclusions = ctx::hostOccupiedRects;
 
     // 2. 构建避让宿主界面的侧边网格
@@ -101,6 +101,19 @@ uiRoot.startPendingDrag(mouseX, mouseY, () ->
 - 自动高亮所有 `canAcceptDrop(payload) == true` 的 `IGhostDropTarget`（包括宿主容器界面中的 `GhostItemSlot` / `GhostFluidSlot`）。
 - 在鼠标位置渲染 `preview` 图标。
 - 松开鼠标时命中目标自动调用 `target.acceptDrop(payload)`；按 `ESC` 或拖到空白处触发取消。
+
+### 2.3 统一宿主接口（`IETUIScreen`）与静态查询 API
+
+- **`IETUIScreen`**（`xyz.eaker.etuilib.neoforge.IETUIScreen`）：仅定义 `UIRoot uiRoot()`。`ETContainerScreen`（含 `ETDynamicScreen`）与 `ETScreen` 已默认实现该接口；不继承 `ETScreen` 但内部持有 `UIRoot` 的混合自定义界面（例如 JIV 的 `RecipesGui`）只需 `implements IETUIScreen`，即可被避让区与交互查询统一识别。
+- **`UIRoot.occupiedRects()` 收集范围**：自动收集主界面树中所有可见且标记了 `occupiesScreenSpace(true)` 的节点，以及 `OverlayLayer.SIDE_OVERLAY` 与 `OverlayLayer.POPOVER` 中所有可见覆盖层矩形。
+- **静态查询方法**（无需持有 `OverlayContext`，适合像 JIV `ScreenHelper` 这类外部事件体系直接按 `Screen` 查询）：
+
+```java
+// 自动优先识别 IETUIScreen，否则回退至 AbstractContainerScreen
+List<Rect> exclusions = ClientOverlayManager.hostOccupiedRects(screen);
+Object hovered = ClientOverlayManager.hoveredHostResource(screen);
+List<IGhostDropTarget> dropTargets = ClientOverlayManager.hostGhostDropTargets(screen);
+```
 
 ---
 

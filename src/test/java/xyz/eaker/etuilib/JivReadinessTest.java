@@ -247,7 +247,7 @@ class JivReadinessTest {
 
     @Test
     void buttonIconCenteringAndPendingDragThresholdWork() {
-        Button iconBtn = UI.iconButton(IDrawable.solid(0xFFFFFFFF)).iconSize(10, 10);
+        xyz.eaker.etuilib.widget.IconButton iconBtn = UI.iconButton(IDrawable.solid(0xFFFFFFFF)).iconSize(10, 10);
         iconBtn.size(16, 16);
 
         AtomicInteger clickCount = new AtomicInteger();

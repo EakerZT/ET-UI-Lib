@@ -1,37 +1,29 @@
 package xyz.eaker.etuilib.widget;
 
 import xyz.eaker.etuilib.core.Constraints;
+import xyz.eaker.etuilib.core.IUIEvent;
 import xyz.eaker.etuilib.core.Reactive;
 import xyz.eaker.etuilib.core.Size;
 import xyz.eaker.etuilib.core.UIElement;
-import xyz.eaker.etuilib.core.IUIEvent;
-import xyz.eaker.etuilib.render.IDrawable;
 import xyz.eaker.etuilib.render.IUICanvas;
+import xyz.eaker.etuilib.render.ThemeSlot;
 
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
+/**
+ * Standard text button widget using the 3-state themed button texture
+ * ({@link ThemeSlot#BUTTON}, {@link ThemeSlot#BUTTON_HOVER}, {@link ThemeSlot#BUTTON_DISABLED}).
+ *
+ * <p>For compact icon buttons, use {@link IconButton} ({@link UI#iconButton}).
+ */
 public class Button extends UIElement {
 
-    public enum Style {
-        /** Wide text button using vanilla 200x20 3-state texture (normal / hover / disabled). */
-        TEXT,
-        /** Compact square/icon button using 16x16 border=2 5-state texture (supports selected & selected-hover). */
-        ICON
-    }
-
-    private Style style;
-    private boolean styleExplicit = false;
     private Supplier<String> textSupplier;
     private Supplier<?> richTextSupplier;
     private Reactive.Effect textEffect;
     private Object lastTrackedText;
-    private IDrawable icon;
-    private int iconPadding = 0;
-    private Integer iconWidth;
-    private Integer iconHeight;
-    private IDrawable hoverOverlay;
     private Integer textColor;
     private Boolean textShadowOverride;
     private Integer bgColor;
@@ -44,19 +36,12 @@ public class Button extends UIElement {
     private boolean playSoundOnClick = true;
 
     public Button() {
-        this.style = Style.ICON;
-        size(18, 18);
-    }
-
-    public Button(String text) {
-        this.style = Style.TEXT;
-        this.textSupplier = () -> text;
         height(18);
     }
 
-    public Button textShadow(boolean shadow) {
-        this.textShadowOverride = shadow;
-        return this;
+    public Button(String text) {
+        this.textSupplier = () -> text;
+        height(18);
     }
 
     public static Button ofRich(Object component) {
@@ -140,39 +125,13 @@ public class Button extends UIElement {
         return textSupplier != null ? textSupplier.get() : null;
     }
 
-    public Button icon(IDrawable icon) {
-        this.icon = icon;
-        return this;
-    }
-
-    /**
-     * Insets the button icon equally from all 4 edges (e.g. {@code iconPadding(2)} keeps icon inside 2px border).
-     */
-    public Button iconPadding(int padding) {
-        this.iconPadding = Math.max(0, padding);
-        return this;
-    }
-
-    /**
-     * Centers the icon at an explicit pixel size inside the button bounds (e.g. 12x12 inside 16x16 button).
-     */
-    public Button iconSize(int width, int height) {
-        this.iconWidth = Math.max(1, width);
-        this.iconHeight = Math.max(1, height);
-        return this;
-    }
-
-    /**
-     * Optional overlay drawn on hover for transparent/custom-background icon buttons.
-     * Standard themed buttons rely on {@code ThemeSlot.BUTTON_HOVER} texture instead.
-     */
-    public Button hoverOverlay(IDrawable hoverOverlay) {
-        this.hoverOverlay = hoverOverlay;
-        return this;
-    }
-
     public Button textColor(int argb) {
         this.textColor = argb;
+        return this;
+    }
+
+    public Button textShadow(boolean shadow) {
+        this.textShadowOverride = shadow;
         return this;
     }
 
@@ -199,23 +158,8 @@ public class Button extends UIElement {
         return this;
     }
 
-    public Button style(Style style) {
-        if (style != null) {
-            this.style = style;
-            this.styleExplicit = true;
-        }
-        return this;
-    }
-
-    public Style style() {
-        return style;
-    }
-
     public Button selectedWhen(BooleanSupplier condition) {
         this.selectedCondition = condition;
-        if (condition != null && !styleExplicit) {
-            this.style = Style.ICON;
-        }
         return this;
     }
 
@@ -261,7 +205,7 @@ public class Button extends UIElement {
                 }
             }
         }
-        return new Size(18, 18);
+        return new Size(20, 18);
     }
 
     @Override
@@ -281,20 +225,9 @@ public class Button extends UIElement {
         boolean hovered = active && root != null && root.hoveredElement() == this;
 
         if (background == null) {
-            String slotKey;
-            if (style == Style.ICON) {
-                slotKey = !active
-                        ? xyz.eaker.etuilib.render.ThemeSlot.ICON_BUTTON_DISABLED
-                        : (selected
-                        ? (hovered
-                        ? xyz.eaker.etuilib.render.ThemeSlot.ICON_BUTTON_SELECTED_HOVER
-                        : xyz.eaker.etuilib.render.ThemeSlot.ICON_BUTTON_SELECTED)
-                        : (hovered ? xyz.eaker.etuilib.render.ThemeSlot.ICON_BUTTON_HOVER : xyz.eaker.etuilib.render.ThemeSlot.ICON_BUTTON));
-            } else {
-                slotKey = !active
-                        ? xyz.eaker.etuilib.render.ThemeSlot.BUTTON_DISABLED
-                        : (hovered ? xyz.eaker.etuilib.render.ThemeSlot.BUTTON_HOVER : xyz.eaker.etuilib.render.ThemeSlot.BUTTON);
-            }
+            String slotKey = !active
+                    ? ThemeSlot.BUTTON_DISABLED
+                    : (hovered ? ThemeSlot.BUTTON_HOVER : ThemeSlot.BUTTON);
             boolean hasCustomColor = (bgColor != null || hoverBgColor != null || selectedBgColor != null);
             if (hasCustomColor || !canvas.drawThemed(slotKey, globalRect.x(), globalRect.y(), globalRect.width(), globalRect.height(), effectiveTint())) {
                 int normal = bgColor != null ? bgColor : t.buttonBg();
@@ -309,12 +242,7 @@ public class Button extends UIElement {
                 );
             }
         }
-        if (icon != null) {
-            icon.draw(canvas, resolveIconRect());
-        }
-        if (hovered && hoverOverlay != null) {
-            hoverOverlay.draw(canvas, globalRect);
-        }
+
         Object content = currentTextContent();
         if (content != null) {
             int tc = textColor != null ? textColor : t.buttonText();
@@ -334,20 +262,6 @@ public class Button extends UIElement {
                 canvas.drawRichText(content, tx, ty, finalColor, drawShadow);
             }
         }
-    }
-
-    public xyz.eaker.etuilib.core.Rect resolveIconRect() {
-        if (iconWidth != null && iconHeight != null) {
-            int ix = globalRect.x() + (globalRect.width() - iconWidth) / 2;
-            int iy = globalRect.y() + (globalRect.height() - iconHeight) / 2;
-            return new xyz.eaker.etuilib.core.Rect(ix, iy, iconWidth, iconHeight);
-        }
-        if (iconPadding > 0) {
-            int iw = Math.max(0, globalRect.width() - iconPadding * 2);
-            int ih = Math.max(0, globalRect.height() - iconPadding * 2);
-            return new xyz.eaker.etuilib.core.Rect(globalRect.x() + iconPadding, globalRect.y() + iconPadding, iw, ih);
-        }
-        return globalRect;
     }
 
     @Override

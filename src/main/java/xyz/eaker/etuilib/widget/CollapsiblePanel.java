@@ -15,7 +15,7 @@ import xyz.eaker.etuilib.render.IDrawable;
 public class CollapsiblePanel extends Column {
 
     private final State<Boolean> expanded;
-    private final Button toggleButton;
+    private final UIElement toggleButton;
     private final UIElement bodyContainer;
 
     public CollapsiblePanel(String title, IDrawable icon, UIElement body) {
@@ -41,21 +41,27 @@ public class CollapsiblePanel extends Column {
         occupiesScreenSpace(true);
         background((canvas, r) -> canvas.drawStandardPanel(r.x(), r.y(), r.width(), r.height(), effectiveTint()));
 
-        this.toggleButton = new Button();
         if (icon != null) {
-            this.toggleButton.icon(icon).size(18, 18);
-        } else if (richTitle != null) {
-            this.toggleButton.richText(richTitle);
+            IconButton iconBtn = new IconButton(icon);
+            iconBtn.size(18, 18);
+            iconBtn.selectedWhen(this.expanded::get);
+            this.toggleButton = iconBtn;
         } else {
-            this.toggleButton.text(() -> (expanded.get() ? "▼ " : "▶ ") + (title != null ? title : ""));
+            Button textBtn = new Button();
+            if (richTitle != null) {
+                textBtn.richText(richTitle);
+            } else {
+                textBtn.text(() -> (expanded.get() ? "▼ " : "▶ ") + (title != null ? title : ""));
+            }
+            textBtn.selectedWhen(this.expanded::get);
+            this.toggleButton = textBtn;
         }
         if (richTitle != null) {
             this.toggleButton.richTooltip(() -> java.util.List.of(richTitle));
         } else if (title != null && !title.isEmpty()) {
             this.toggleButton.tooltip(title);
         }
-        this.toggleButton.selectedWhen(this.expanded::get)
-                .onClick(e -> toggle());
+        this.toggleButton.onClick(e -> toggle());
 
         Row header = new Row().alignCross(Align.CENTER).gap(4);
         header.addChild(toggleButton);
@@ -94,7 +100,7 @@ public class CollapsiblePanel extends Column {
         expanded.update(v -> !Boolean.TRUE.equals(v));
     }
 
-    public Button toggleButton() {
+    public UIElement toggleButton() {
         return toggleButton;
     }
 }

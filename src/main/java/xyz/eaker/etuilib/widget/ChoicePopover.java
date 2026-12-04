@@ -59,35 +59,42 @@ public class ChoicePopover<T> extends Grid {
         background((canvas, r) -> canvas.drawStandardPanel(r.x(), r.y(), r.width(), r.height(), effectiveTint()));
 
         for (Option<T> opt : options) {
-            Button btn = new Button();
-            btn.size(cellW, cellH);
+            UIElement btn;
             if (opt.icon() != null) {
-                btn.icon(opt.icon());
-            }
-            if (opt.richLabel() != null) {
-                btn.richText(opt.richLabel());
-            } else if (opt.label() != null && !opt.label().isEmpty()) {
-                btn.text(opt.label());
+                IconButton iconBtn = new IconButton(opt.icon());
+                iconBtn.size(cellW, cellH);
+                iconBtn.selectedWhen(() -> currentValueSupplier != null && Objects.equals(currentValueSupplier.get(), opt.value()))
+                        .playSoundOnClick(false);
+                btn = iconBtn;
+            } else {
+                Button textBtn = new Button();
+                textBtn.size(cellW, cellH);
+                if (opt.richLabel() != null) {
+                    textBtn.richText(opt.richLabel());
+                } else if (opt.label() != null && !opt.label().isEmpty()) {
+                    textBtn.text(opt.label());
+                }
+                textBtn.selectedWhen(() -> currentValueSupplier != null && Objects.equals(currentValueSupplier.get(), opt.value()))
+                        .playSoundOnClick(false);
+                btn = textBtn;
             }
             if (opt.richTooltip() != null) {
                 btn.richTooltip(() -> List.of(opt.richTooltip()));
             } else if (opt.tooltip() != null && !opt.tooltip().isEmpty()) {
                 btn.tooltip(opt.tooltip());
             }
-            btn.selectedWhen(() -> currentValueSupplier != null && Objects.equals(currentValueSupplier.get(), opt.value()))
-                    .playSoundOnClick(false)
-                    .onClick(e -> {
-                        boolean same = currentValueSupplier != null && Objects.equals(currentValueSupplier.get(), opt.value());
-                        if (!same) {
-                            if (root != null) {
-                                root.playClickSound();
-                            }
-                            if (onSelect != null) {
-                                onSelect.accept(opt.value());
-                            }
-                        }
-                        close();
-                    });
+            btn.onClick(e -> {
+                boolean same = currentValueSupplier != null && Objects.equals(currentValueSupplier.get(), opt.value());
+                if (!same) {
+                    if (root != null) {
+                        root.playClickSound();
+                    }
+                    if (onSelect != null) {
+                        onSelect.accept(opt.value());
+                    }
+                }
+                close();
+            });
             addChild(btn);
         }
     }

@@ -350,4 +350,64 @@ class ThemeAndSeamTest {
         assertTrue(calls.stream().noneMatch(c -> c.resourceId().contains("inner_corner")),
                 "innerCornerSize=0 should suppress all inner corner patch draws");
     }
+
+    @Test
+    void iconButtonSupportsDynamicIconSupplierAndLeftScrollBarEarUsesOpenRightSeam() {
+        State<Boolean> playing = State.of(false);
+        List<Integer> drawnColors = new ArrayList<>();
+        IDrawable playIcon = (canvas, r) -> drawnColors.add(0xFF00FF00);
+        IDrawable pauseIcon = (canvas, r) -> drawnColors.add(0xFFFF0000);
+
+        xyz.eaker.etuilib.widget.IconButton btn = UI.iconButton(() -> playing.get() ? pauseIcon : playIcon)
+                .iconPadding(4)
+                .center();
+        btn.size(20, 20);
+        assertFalse(xyz.eaker.etuilib.widget.Button.class.isAssignableFrom(xyz.eaker.etuilib.widget.IconButton.class),
+                "IconButton must be completely separate from Button");
+
+        UIElement leftScroll = UI.scrollBarEar(State.of(0f), 60);
+        WindowFrame window = UI.window(w -> w
+                .body(UI.column(btn).size(120, 100))
+                .addLeftEar(leftScroll, 10)
+        );
+        UIRoot root = new UIRoot(window);
+        root.resize(400, 300);
+        root.layoutIfNeeded();
+
+        // center() takes priority over iconPadding(4): centers 16x16 inside 20x20 (+2, +2), NOT 12x12 (+4, +4)
+        Rect iconRect = btn.resolveIconRect();
+        assertEquals(btn.globalRect().x() + 2, iconRect.x());
+        assertEquals(btn.globalRect().y() + 2, iconRect.y());
+        assertEquals(16, iconRect.width());
+        assertEquals(16, iconRect.height());
+
+        List<TextureSpec> drawnSpecs = new ArrayList<>();
+        IUICanvas spyCanvas = new IUICanvas() {
+            @Override public UITheme theme() { return UITheme.VANILLA; }
+            @Override public void fillRect(int x, int y, int width, int height, int argb) {}
+            @Override public void drawBorder(int x, int y, int width, int height, int argb) {}
+            @Override public void drawTexture(TextureSpec spec, int x, int y, int width, int height, int tintArgb) {
+                drawnSpecs.add(spec);
+            }
+            @Override public void drawText(String text, int x, int y, int argb, boolean shadow) {}
+            @Override public int measureTextWidth(String text) { return text.length() * 6; }
+            @Override public int fontHeight() { return 9; }
+            @Override public void pushScissor(Rect rect) {}
+            @Override public void popScissor() {}
+            @Override public void pushTranslate(int dx, int dy) {}
+            @Override public void popTranslate() {}
+        };
+
+        root.renderBase(spyCanvas);
+        assertEquals(List.of(0xFF00FF00), drawnColors);
+        // Left-mounted scrollBarEar must automatically use open-right (borderRight == 0, borderLeft == 4)
+        boolean foundOpenRight = drawnSpecs.stream()
+                .anyMatch(s -> s.resourceId().endsWith("panel.png") && s.borderRight() == 0 && s.borderLeft() == 4);
+        assertTrue(foundOpenRight, "scrollBarEar mounted via addLeftEar should automatically use open-right LEFT_EAR seam");
+
+        playing.set(true);
+        drawnColors.clear();
+        root.renderBase(spyCanvas);
+        assertEquals(List.of(0xFFFF0000), drawnColors, "Dynamic icon supplier should switch icon on next render");
+    }
 }
