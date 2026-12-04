@@ -1,0 +1,80 @@
+package xyz.eaker.etuilib.widget;
+
+import xyz.eaker.etuilib.core.Align;
+import xyz.eaker.etuilib.core.State;
+import xyz.eaker.etuilib.core.UIElement;
+import xyz.eaker.etuilib.layout.Column;
+import xyz.eaker.etuilib.layout.Row;
+import xyz.eaker.etuilib.render.Drawable;
+
+/**
+ * Collapsible side/settings drawer panel (e.g. machine I/O or redstone settings).
+ * Clicking the header toggle expands or collapses the body while keeping the rest of the
+ * main UI interactive. Automatically reports its current visible bounds as occupied screen space.
+ */
+public class CollapsiblePanel extends Column {
+
+    private final State<Boolean> expanded;
+    private final Button toggleButton;
+    private final UIElement bodyContainer;
+
+    public CollapsiblePanel(String title, Drawable icon, UIElement body) {
+        this(title, icon, body, State.of(false));
+    }
+
+    public CollapsiblePanel(String title, Drawable icon, UIElement body, State<Boolean> expandedState) {
+        this.expanded = expandedState != null ? expandedState : State.of(false);
+        padding(4);
+        gap(4);
+        occupiesScreenSpace(true);
+        background((canvas, r) -> canvas.drawStandardPanel(r.x(), r.y(), r.width(), r.height(), effectiveTint()));
+
+        this.toggleButton = new Button();
+        if (icon != null) {
+            this.toggleButton.icon(icon).size(18, 18);
+        } else {
+            this.toggleButton.text(() -> (expanded.get() ? "▼ " : "▶ ") + (title != null ? title : ""));
+        }
+        if (title != null && !title.isEmpty()) {
+            this.toggleButton.tooltip(title);
+        }
+        this.toggleButton.selectedWhen(this.expanded::get)
+                .onClick(e -> toggle());
+
+        Row header = new Row().alignCross(Align.CENTER).gap(4);
+        header.addChild(toggleButton);
+        if (icon != null && title != null && !title.isEmpty()) {
+            Label titleLabel = new Label(title);
+            titleLabel.visibleWhen(this.expanded::get);
+            header.addChild(titleLabel);
+        }
+
+        this.bodyContainer = new Column();
+        if (body != null) {
+            this.bodyContainer.addChild(body);
+        }
+        this.bodyContainer.visibleWhen(this.expanded::get);
+
+        addChildren(header, bodyContainer);
+    }
+
+    public State<Boolean> expandedState() {
+        return expanded;
+    }
+
+    public boolean isExpanded() {
+        return Boolean.TRUE.equals(expanded.get());
+    }
+
+    public void setExpanded(boolean value) {
+        expanded.set(value);
+    }
+
+    public void toggle() {
+        expanded.update(v -> !Boolean.TRUE.equals(v));
+    }
+
+    public Button toggleButton() {
+        return toggleButton;
+    }
+}

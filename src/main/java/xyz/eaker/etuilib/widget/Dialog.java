@@ -1,0 +1,68 @@
+package xyz.eaker.etuilib.widget;
+
+import xyz.eaker.etuilib.core.Align;
+import xyz.eaker.etuilib.core.OverlayEntry;
+import xyz.eaker.etuilib.core.UIElement;
+import xyz.eaker.etuilib.core.UIRoot;
+import xyz.eaker.etuilib.layout.Column;
+import xyz.eaker.etuilib.layout.Row;
+import xyz.eaker.etuilib.layout.Spacer;
+
+/**
+ * Fixed modal sub-window (Dialog) with a title header, close button, and body content.
+ * Opening via {@link #openIn(UIRoot)} pushes onto {@link UIRoot}'s modal overlay stack,
+ * respects ESC dismissal (after any nested popovers), and restores previous focus on close.
+ */
+public class Dialog extends Column {
+
+    private final Button closeButton;
+    private OverlayEntry activeEntry;
+
+    public Dialog(String title, UIElement content) {
+        padding(6);
+        gap(6);
+        occupiesScreenSpace(true);
+        background((canvas, r) -> canvas.drawStandardPanel(r.x(), r.y(), r.width(), r.height(), effectiveTint()));
+
+        Label titleLabel = new Label(title != null ? title : "");
+        this.closeButton = new Button("×");
+        this.closeButton.size(16, 16)
+                .tooltip("关闭")
+                .onClick(e -> close());
+
+        Row header = new Row().alignCross(Align.CENTER).gap(8);
+        header.addChildren(titleLabel, new Spacer(1f), closeButton);
+
+        addChild(header);
+        if (content != null) {
+            addChild(content);
+        }
+    }
+
+    public Button closeButton() {
+        return closeButton;
+    }
+
+    public OverlayEntry openIn(UIRoot root) {
+        return openIn(root, null);
+    }
+
+    public OverlayEntry openIn(UIRoot root, Runnable onDismiss) {
+        if (activeEntry != null && root != null) {
+            root.overlays().remove(activeEntry);
+        }
+        this.activeEntry = root.openModal(this, () -> {
+            this.activeEntry = null;
+            if (onDismiss != null) {
+                onDismiss.run();
+            }
+        });
+        return this.activeEntry;
+    }
+
+    public void close() {
+        if (activeEntry != null && root != null) {
+            root.overlays().remove(activeEntry);
+        }
+    }
+}

@@ -1,0 +1,98 @@
+package xyz.eaker.etuilib.widget;
+
+import xyz.eaker.etuilib.core.OverlayEntry;
+import xyz.eaker.etuilib.core.PopoverPlacement;
+import xyz.eaker.etuilib.core.UIElement;
+import xyz.eaker.etuilib.core.UIRoot;
+import xyz.eaker.etuilib.layout.Grid;
+import xyz.eaker.etuilib.render.Drawable;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+/**
+ * Anchored grid selector popover (e.g. direction picker, voltage tier, color, or 3x8 circuit grid).
+ * Selecting a new option submits immediately and closes; clicking the already-selected option
+ * closes silently without playing click sound or re-submitting.
+ */
+public class ChoicePopover<T> extends Grid {
+
+    public record Option<T>(T value, String label, Drawable icon, String tooltip) {
+        public static <T> Option<T> ofIcon(T value, Drawable icon, String tooltip) {
+            return new Option<>(value, null, icon, tooltip);
+        }
+
+        public static <T> Option<T> ofText(T value, String label, String tooltip) {
+            return new Option<>(value, label, null, tooltip);
+        }
+    }
+
+    private OverlayEntry activeEntry;
+
+    public ChoicePopover(
+            List<Option<T>> options,
+            int columns,
+            int cellW,
+            int cellH,
+            Supplier<T> currentValueSupplier,
+            Consumer<T> onSelect
+    ) {
+        columns(Math.max(1, columns));
+        cellSize(cellW, cellH);
+        gap(2, 2);
+        padding(4);
+        occupiesScreenSpace(true);
+        background((canvas, r) -> canvas.drawStandardPanel(r.x(), r.y(), r.width(), r.height(), effectiveTint()));
+
+        for (Option<T> opt : options) {
+            Button btn = new Button();
+            btn.size(cellW, cellH);
+            if (opt.icon() != null) {
+                btn.icon(opt.icon());
+            }
+            if (opt.label() != null && !opt.label().isEmpty()) {
+                btn.text(opt.label());
+            }
+            if (opt.tooltip() != null && !opt.tooltip().isEmpty()) {
+                btn.tooltip(opt.tooltip());
+            }
+            btn.selectedWhen(() -> currentValueSupplier != null && Objects.equals(currentValueSupplier.get(), opt.value()))
+                    .playSoundOnClick(false)
+                    .onClick(e -> {
+                        boolean same = currentValueSupplier != null && Objects.equals(currentValueSupplier.get(), opt.value());
+                        if (!same) {
+                            if (root != null) {
+                                root.playClickSound();
+                            }
+                            if (onSelect != null) {
+                                onSelect.accept(opt.value());
+                            }
+                        }
+                        close();
+                    });
+            addChild(btn);
+        }
+    }
+
+    public OverlayEntry openAnchored(UIRoot root, UIElement anchor, PopoverPlacement placement) {
+        return openAnchored(root, anchor, placement, null);
+    }
+
+    public OverlayEntry openAnchored(UIRoot root, UIElement anchor, PopoverPlacement placement, Runnable onDismiss) {
+        this.activeEntry = root.openPopover(anchor::globalRect, placement, 2, this, () -> {
+            this.activeEntry = null;
+            if (onDismiss != null) {
+                onDismiss.run();
+            }
+        });
+        return this.activeEntry;
+    }
+
+    public void close() {
+        if (activeEntry != null && root != null) {
+            root.overlays().remove(activeEntry);
+        }
+    }
+}

@@ -1,0 +1,106 @@
+# et-uilib (Endless Tech UI Library) — AI Agent Quick Reference
+
+> Single-page, zero-hallucination reference for coding agents integrating `et-uilib` in Minecraft **26.1.2 / NeoForge 26.1.2.114+ / Java 25** mods.
+> Detailed guides: `docs/getting-started.md`, `docs/layout-and-reactive.md`, `docs/widgets.md`, `docs/sync-and-slots.md`, `docs/overlays-and-theme.md`.
+
+## 1. Coordinates & Setup
+- Maven repo: `https://maven.eaker.xyz/releases`
+- Artifact: `io.github.eakerzt:etuilib-26.1.2-neoforge:0.1`
+- Mod ID: `etuilib` (auto-registers S2C/C2S payloads, `ThemeManager`, and `ClientOverlayManager` — do NOT register them manually).
+- Base package: `xyz.eaker.etuilib`
+
+## 2. Architecture Rules (Must Follow)
+1. **Container UI**: Extend `xyz.eaker.etuilib.neoforge.ETMenu` + `xyz.eaker.etuilib.neoforge.ETContainerScreen<T>`. Implement `buildUI()` only; do NOT override `extractBackground` / `extractLabels` / input methods unless adding custom behavior.
+2. **Standalone UI (no inventory)**: Extend `xyz.eaker.etuilib.neoforge.ETScreen` and implement `buildUI()`.
+3. **Never mutate `AbstractContainerMenu.slots`**: Always register slots via `addNamedSlot(key, new ETSlot(inv, idx), group)` or `getOrCreateSlot(key, factory, group)`. Use `etSlot.rebind(container, idx)` / `unbind()` for dynamic containers.
+4. **Never hardcode `ETSlot` screen x/y**: Pass `(0, 0)` (or use `new ETSlot(container, idx)`). `ETContainerScreen` automatically syncs every visible in-clip `SlotWidget` position to its matching `ETSlot` after every layout pass, and moves hidden/clipped slots offscreen (`-10000, -10000`) with `setClientLayoutActive(false)`.
+5. **Player Inventory**: Call `addPlayerInventorySlots(playerInv)` in `ETMenu` and place `UI.playerInventory()` in `buildUI()`. Default groups: `"player_inventory"` (priority `0`), `"player_hotbar"` (priority `-10`).
+6. **Unidirectional Sync**: Server owns truth via `SyncValue.readOnly(...)` / `SyncValue.readWrite(...)` and `SyncAction`. Client reads `syncValue.state()` (`State<T>`) and sends requests via `syncValue.requestChange(v)` or `syncAction.invoke(payload)`.
+7. **Dynamic Tabs**: Use `DynamicTabController` + `TabEntry` + `UI.tabContent(tabs)`. Scope per-tab sync handlers with `syncManager.syncTabValue(tabId, key, ...)` / `syncTabAction(...)` and clean up with `syncManager.unregisterTab(tabId)`.
+8. **Lifecycle Safety**: Inside `buildUI()`, attach reactive listeners via `element.visibleWhen(...)`, `element.bindEffect(...)`, or `element.bindLifecycle(() -> state.subscribe(...))` so subscriptions auto-dispose on `UIRoot.dispose()` / unmount.
+9. **Window Centering**: `WindowFrame` centers strictly on `mainPanel`. Right scroll ears (`UI.scrollBarEar(sv, h).visibleWhen(sv::canScroll)`) and left ears/toolbars never shift the window horizontally.
+10. **MC 26.1 Rendering**: Uses `GuiGraphicsExtractor` and `graphics.nextStratum()` (handled internally by `ETContainerScreen` / `ETScreen` / `ClientOverlayManager`).
+
+## 3. Minimal Container Template
+
+```java
+// Menu
+public class MyMenu extends ETMenu {
+    public final SyncValue<Float> progress;
+    public final SyncValue<Boolean> active;
+    public final SyncAction<Void> clearAction;
+
+    public MyMenu(MenuType<?> type, int id, Inventory playerInv, Container inv) {
+        super(type, id, playerInv.player);
+        syncManager.registerSlotGroup(new SlotGroup("in", 100, true));
+        syncManager.registerSlotGroup(new SlotGroup("out", 50, false));
+        addNamedSlot("in_0", new ETSlot(inv, 0), "in");
+        addNamedSlot("out_0", new ETSlot(inv, 1).filter(s -> false), "out");
+        addPlayerInventorySlots(playerInv);
+
+        progress = syncManager.syncValue("progress", SyncValue.readOnly(SyncCodec.FLOAT, 0f, () -> 0f));
+        active = syncManager.syncValue("active", SyncValue.readWrite(SyncCodec.BOOLEAN, false, () -> false, v -> {}));
+        clearAction = syncManager.syncAction("clear", SyncAction.of(() -> {}));
+    }
+    @Override public boolean stillValid(Player p) { return true; }
+}
+
+// Screen
+public class MyScreen extends ETContainerScreen<MyMenu> {
+    public MyScreen(MyMenu menu, Inventory inv, Component title) { super(menu, inv, title); }
+    @Override protected UIElement buildUI() {
+        return UI.window(frame -> {
+            frame.titleTab("My Machine");
+            frame.body(UI.column(c -> c.gap(6).padding(8),
+                UI.row(r -> r.gap(6).alignCross(Align.CENTER),
+                    UI.slot("in_0", "in"),
+                    UI.progressBar(menu.progress.state()).size(48, 12),
+                    UI.slot("out_0", "out"),
+                    UI.spacer(1f),
+                    UI.checkbox(menu.active.state(), "Active").onChange(menu.active::requestChange),
+                    UI.button("Clear").onClick(e -> menu.clearAction.invoke())
+                ),
+                UI.playerInventory()
+            ));
+        });
+    }
+}
+```
+
+## 4. Package & API Cheat Sheet
+
+### `xyz.eaker.etuilib.core`
+- `State<T>`: `State.of(v)`, `get()`, `peek()`, `set(v)`, `update(fn)`, `map(fn)`, `subscribe(fn)`
+- `Computed<T>`: `Computed.of(fn)` / `Reactive.computed(fn)`, `get()`, `peek()`, `map(fn)`, `subscribe(fn)`, `dispose()`
+- `ObservableList<T>`: `ObservableList.of(list)`, `view()`, `size()`, `isEmpty()`, `get(i)`, `add(...)`, `remove(...)`, `removeIf(...)`, `setAll(list)`, `subscribe(fn)`
+- `Reactive`: `effect(Runnable)`, `computed(Supplier)`, `batch(Runnable)`, `untracked(Supplier|Runnable)`
+- `UIElement` fluent methods: `id`, `width`, `height`, `size`, `minSize`, `padding`, `margin`, `marginTop`, `marginLeft`, `weight`, `alignSelf`, `zIndex`, `visible`, `visibleWhen`, `enabled`, `enabledWhen`, `clipChildren`, `hitTestable`, `focusable`, `occupiesScreenSpace`, `background`, `tint`, `cursor`, `tooltip`, `richTooltip`, `tooltipImage`, `tooltipItemContext`, `onClick`, `onDrag`, `onScroll`, `onKeyDown`, `onKeyUp`, `onCharTyped`, `onTick`, `bindEffect`, `bindLifecycle`, `findById`, `addChild`, `addChildren`, `removeChild`, `clearChildren`
+- `Align`: `START`, `CENTER`, `END`, `STRETCH`
+- `Insets`: `Insets.all(n)`, `Insets.symmetric(h, v)`, `new Insets(l, t, r, b)`
+- `OverlayLayer`: `SIDE_OVERLAY`, `POPOVER`, `TOOLTIP`
+- `PopoverPlacement`: `TOP`, `BOTTOM`, `LEFT`, `RIGHT`
+- `UIRoot`: `openPopover(...)`, `openModal(content, onDismiss)`, `closeTopPopover()`, `closePopovers()`, `addGlobalKeyListener(Predicate<KeyDown>)`, `startDrag(...)`, `startPendingDrag(ox, oy, factory)`, `occupiedRects()`, `ghostDropTargets()`, `hoveredResource()`, `setTheme(UITheme)`, `dispose()`
+- Cross-root / JIV interfaces: `ResourceHoverable`, `GhostDropTarget`, `DragSession.of(payload, preview)`
+
+### `xyz.eaker.etuilib.widget.UI` (Static DSL)
+- **Window**: `UI.window(Consumer<WindowFrame>)` — `titleTab`, `richTitleTab`, `body`, `topRightTabs`, `leftTabs`, `leftAttachment`, `addLeftEar`, `addLeftEarBottom`, `rightAttachment`, `topAttachment`, `panelOffsetY`, `tabSize/tabGap/tabAlign`
+- **Layouts**: `UI.row(...)`, `UI.column(...)`, `UI.grid(cfg, children...)`, `UI.stack(...)`, `UI.absolute([cfg])`, `UI.scrollView(cfg, children...)`, `UI.spacer([weight])`
+- **Tabs**: `new DynamicTabController(TabEntry...)`, `new TabEntry(id, tooltip, icon, factory)`, `TabEntry.ofRich(...)`, `UI.tabContent(controller)`
+- **Basic**: `UI.label(str|sup)`, `UI.richLabel(comp|sup)`, `UI.button(str)`, `UI.richButton(comp|sup)`, `UI.iconButton(Drawable)`, `UI.textField(State<String>)`, `UI.inlineEditableLabel(State<String>)`, `UI.progressBar(State<Float>|Supplier<Float>)`, `UI.scrollBar(State|ScrollView|VirtualScrollList)`
+- **Ears**: `UI.leftEar(content)`, `UI.scrollBarEar(ScrollView|VirtualScrollList|State<Float>, height)`
+- **Config**: `UI.checkbox(State<Boolean> [, label])`, `UI.slider(State<Float>, min, max [, step])`, `UI.intSlider(State<Integer>, min, max [, step])`, `UI.rangeSlider(...)`, `UI.intRangeSlider(...)`, `UI.dropdown(State<T>, list|sup)`, `UI.colorPicker(State<Integer>)`
+- **Containers / Lists / Popups**: `UI.displayPanel([scrollable])`, `UI.collapsiblePanel(title, icon, body)`, `UI.dialog(title, content)`, `UI.choicePopover(options, cols, cellW, cellH, curSup, onSelect)`, `UI.virtualScrollList(ObservableList, (i, item) -> el)`, `UI.pagedGrid(ObservableList|Supplier, (i, item) -> el)`
+- **Slots**: `UI.slot(key [, group])`, `UI.slot(idx [, group])`, `UI.playerInventory()`, `UI.fluidSlot(fluidSup, amtSup, capSup)`, `UI.ghostItemSlot(sampleSup, onSet)`, `UI.ghostFluidSlot(fluidSup, onSet)`, `UI.virtualStorageSlot(keySup, countSup)`
+
+### `xyz.eaker.etuilib.sync`
+- `SyncCodec`: `INT`, `LONG`, `FLOAT`, `DOUBLE`, `BOOLEAN`, `STRING`, `STRING_LIST`, `UNIT`, `enumCodec(Class<E>)`
+- `SyncValue`: `readOnly(codec, init, getter)`, `readWrite(codec, init, getter, setter)`, `state()`, `get()`, `requestChange(val)`
+- `SyncAction`: `SyncAction.of(Runnable)`, `new SyncAction<>(codec, Consumer<T>)`, `invoke()`, `invoke(payload)`
+- `SlotGroup`: `new SlotGroup(name, shiftClickPriority [, allowShiftTransfer])`
+
+### `xyz.eaker.etuilib.render` & `neoforge`
+- `UITheme`: Builtins `VANILLA`, `DARK`, `ENDLESS_TECH`; `UITheme.setGlobal(t)`, `UITheme.globalState()`, `UITheme.builder(id, name).parent(...).tintPanelGroup(argb).tint(slot, argb).texture(slot, spec).build()`, `UITheme.register(t)`
+- Resource-pack themes: `assets/<namespace>/et_themes/<id>.json` (auto-reloaded on `F3+T` by `ThemeManager`)
+- `Drawable`: `solid(argb)`, `standardPanel([tint])`, `slot()`, `texture(spec [, tint])`, `themed(slotKey [, tint])`, `bordered(bg, border)`
+- `TextureSpec`: `full(id, w, h)`, `uv(id, tw, th, u, v, uW, vH)`, `nineSlice(id, w, h, border)`, `nineSlice(id, w, h, l, t, r, b)`, `sprite(spriteId)`
+- `ClientOverlayManager.INSTANCE.registerOverlay(ctx -> UIElement)`: Zero-Mixin overlay on any MC `Screen` with `ctx.hostOccupiedRects()`, `ctx.hoveredHostResource()`, `ctx.hostGhostDropTargets()`, `ctx.overlayRoot()`.

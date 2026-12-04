@@ -1,0 +1,341 @@
+package xyz.eaker.etuilib.widget;
+
+import xyz.eaker.etuilib.core.State;
+import xyz.eaker.etuilib.core.UIElement;
+import xyz.eaker.etuilib.layout.AbsoluteLayout;
+import xyz.eaker.etuilib.layout.Column;
+import xyz.eaker.etuilib.layout.Grid;
+import xyz.eaker.etuilib.layout.Row;
+import xyz.eaker.etuilib.layout.ScrollView;
+import xyz.eaker.etuilib.layout.Spacer;
+import xyz.eaker.etuilib.layout.Stack;
+import xyz.eaker.etuilib.render.Drawable;
+
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+/**
+ * Concise declarative Java DSL entry points for EndlessTech UI.
+ */
+public final class UI {
+
+    private UI() {}
+
+    public static WindowFrame window(Consumer<WindowFrame> config) {
+        WindowFrame frame = new WindowFrame();
+        config.accept(frame);
+        return frame;
+    }
+
+    public static Row row(UIElement... children) {
+        Row r = new Row();
+        r.addChildren(children);
+        return r;
+    }
+
+    public static Row row(Consumer<Row> config, UIElement... children) {
+        Row r = new Row();
+        config.accept(r);
+        r.addChildren(children);
+        return r;
+    }
+
+    public static Column column(UIElement... children) {
+        Column c = new Column();
+        c.addChildren(children);
+        return c;
+    }
+
+    public static Column column(Consumer<Column> config, UIElement... children) {
+        Column c = new Column();
+        config.accept(c);
+        c.addChildren(children);
+        return c;
+    }
+
+    public static Grid grid(Consumer<Grid> config, UIElement... children) {
+        Grid g = new Grid();
+        config.accept(g);
+        g.addChildren(children);
+        return g;
+    }
+
+    public static Stack stack(UIElement... children) {
+        Stack s = new Stack();
+        s.addChildren(children);
+        return s;
+    }
+
+    public static AbsoluteLayout absolute() {
+        return new AbsoluteLayout();
+    }
+
+    public static AbsoluteLayout absolute(Consumer<AbsoluteLayout> config) {
+        AbsoluteLayout layout = new AbsoluteLayout();
+        config.accept(layout);
+        return layout;
+    }
+
+    public static ScrollView scrollView(Consumer<ScrollView> config, UIElement... children) {
+        ScrollView sv = new ScrollView();
+        config.accept(sv);
+        sv.addChildren(children);
+        return sv;
+    }
+
+    public static Spacer spacer() {
+        return new Spacer();
+    }
+
+    public static Spacer spacer(float weight) {
+        return new Spacer(weight);
+    }
+
+    public static Label label(String text) {
+        return new Label(text);
+    }
+
+    public static Label label(Supplier<String> textSupplier) {
+        return new Label(textSupplier);
+    }
+
+    public static Label richLabel(Object component) {
+        return Label.ofRich(component);
+    }
+
+    public static Label richLabel(Supplier<?> richTextSupplier) {
+        return Label.ofRich(richTextSupplier);
+    }
+
+    public static Button button(String text) {
+        return new Button(text);
+    }
+
+    public static Button richButton(Object component) {
+        return Button.ofRich(component);
+    }
+
+    public static Button richButton(Supplier<?> richTextSupplier) {
+        return Button.ofRich(richTextSupplier);
+    }
+
+    public static Button iconButton(Drawable icon) {
+        return new Button().icon(icon);
+    }
+
+    public static TextField textField(State<String> state) {
+        return new TextField(state);
+    }
+
+    public static ScrollBar scrollBar(State<Float> progress) {
+        return new ScrollBar(progress);
+    }
+
+    public static ScrollBar scrollBar(ScrollView scrollView) {
+        return ScrollBar.boundTo(scrollView);
+    }
+
+    public static ScrollBar scrollBar(VirtualScrollList<?> virtualList) {
+        return ScrollBar.boundTo(virtualList);
+    }
+
+    public static ProgressBar progressBar(State<Float> progress) {
+        return new ProgressBar(progress);
+    }
+
+    public static ProgressBar progressBar(Supplier<Float> progressSupplier) {
+        return new ProgressBar(progressSupplier);
+    }
+
+    public static Slider slider(State<Float> state, float min, float max) {
+        return Slider.ofFloat(state, min, max);
+    }
+
+    public static Slider slider(State<Float> state, float min, float max, float step) {
+        return Slider.ofFloat(state, min, max, step);
+    }
+
+    public static Slider intSlider(State<Integer> state, int min, int max) {
+        return Slider.ofInt(state, min, max);
+    }
+
+    public static Slider intSlider(State<Integer> state, int min, int max, int step) {
+        return Slider.ofInt(state, min, max, step);
+    }
+
+    public static RangeSlider rangeSlider(State<Float> lowState, State<Float> highState, float min, float max, float step) {
+        return RangeSlider.ofFloat(lowState, highState, min, max, step);
+    }
+
+    public static RangeSlider intRangeSlider(State<Integer> lowState, State<Integer> highState, int min, int max, int step) {
+        return RangeSlider.ofInt(lowState, highState, min, max, step);
+    }
+
+    public static Checkbox checkbox(State<Boolean> checkedState) {
+        return new Checkbox(checkedState);
+    }
+
+    public static Checkbox checkbox(State<Boolean> checkedState, String label) {
+        return new Checkbox(checkedState, label);
+    }
+
+    public static <T> Dropdown<T> dropdown(State<T> selectedState, java.util.List<T> options) {
+        return new Dropdown<>(selectedState, options);
+    }
+
+    public static <T> Dropdown<T> dropdown(State<T> selectedState, Supplier<java.util.List<T>> optionsSupplier) {
+        return new Dropdown<>(selectedState, optionsSupplier);
+    }
+
+    public static ColorPicker colorPicker(State<Integer> colorState) {
+        return new ColorPicker(colorState);
+    }
+
+    public static TabContent tabContent(DynamicTabController controller) {
+        return new TabContent(controller);
+    }
+
+    public static SlotWidget slot(int index) {
+        return new SlotWidget(index);
+    }
+
+    public static SlotWidget slot(int index, String group) {
+        return new SlotWidget(index, group);
+    }
+
+    public static SlotWidget slot(String key) {
+        return new SlotWidget(key);
+    }
+
+    public static SlotWidget slot(String key, String group) {
+        return new SlotWidget(key, group);
+    }
+
+    public static DisplayPanel displayPanel() {
+        return new DisplayPanel();
+    }
+
+    public static DisplayPanel displayPanel(boolean scrollable) {
+        return new DisplayPanel(scrollable);
+    }
+
+    public static CollapsiblePanel collapsiblePanel(String title, Drawable icon, UIElement body) {
+        return new CollapsiblePanel(title, icon, body);
+    }
+
+    public static Dialog dialog(String title, UIElement content) {
+        return new Dialog(title, content);
+    }
+
+    public static PlayerInventoryWidget playerInventory() {
+        return new PlayerInventoryWidget();
+    }
+
+    public static <T> ChoicePopover<T> choicePopover(
+            java.util.List<ChoicePopover.Option<T>> options,
+            int columns,
+            int cellW,
+            int cellH,
+            Supplier<T> currentValueSupplier,
+            Consumer<T> onSelect
+    ) {
+        return new ChoicePopover<>(options, columns, cellW, cellH, currentValueSupplier, onSelect);
+    }
+
+    public static InlineEditableLabel inlineEditableLabel(State<String> textState) {
+        return new InlineEditableLabel(textState);
+    }
+
+    public static <F> FluidSlotWidget<F> fluidSlot(
+            Supplier<F> fluidSupplier,
+            java.util.function.LongSupplier amountSupplier,
+            java.util.function.LongSupplier capacitySupplier
+    ) {
+        return new FluidSlotWidget<>(fluidSupplier, amountSupplier, capacitySupplier);
+    }
+
+    public static <I> GhostItemSlot<I> ghostItemSlot(Supplier<I> sampleSupplier, Consumer<I> onSetSample) {
+        return new GhostItemSlot<>(sampleSupplier, onSetSample);
+    }
+
+    public static <F> GhostFluidSlot<F> ghostFluidSlot(Supplier<F> fluidSupplier, Consumer<F> onSetFluid) {
+        return new GhostFluidSlot<>(fluidSupplier, onSetFluid);
+    }
+
+    public static <K> VirtualStorageSlot<K> virtualStorageSlot(
+            Supplier<K> keySupplier,
+            java.util.function.LongSupplier countSupplier
+    ) {
+        return new VirtualStorageSlot<>(keySupplier, countSupplier);
+    }
+
+    public static <T> VirtualScrollList<T> virtualScrollList(
+            xyz.eaker.etuilib.core.ObservableList<T> items,
+            java.util.function.BiFunction<Integer, T, UIElement> itemBuilder
+    ) {
+        return new VirtualScrollList<>(items, itemBuilder);
+    }
+
+    public static <T> PagedGrid<T> pagedGrid(
+            xyz.eaker.etuilib.core.ObservableList<T> items,
+            java.util.function.BiFunction<Integer, T, UIElement> itemBuilder
+    ) {
+        return new PagedGrid<>(items, itemBuilder);
+    }
+
+    public static <T> PagedGrid<T> pagedGrid(
+            Supplier<java.util.List<T>> dataSupplier,
+            java.util.function.BiFunction<Integer, T, UIElement> itemBuilder
+    ) {
+        return new PagedGrid<>(dataSupplier, itemBuilder);
+    }
+
+    public static UIElement scrollBarEar(VirtualScrollList<?> virtualList, int height) {
+        return wrapScrollEar(scrollBar(virtualList), height);
+    }
+
+    /**
+     * Protruding left ear panel (seamless bevel border on top/left/bottom, open right seam).
+     */
+    public static UIElement leftEar(UIElement content) {
+        UIElement ear = new UIElement().padding(4);
+        ear.background((canvas, r) -> {
+            int tint = ear.effectiveTint();
+            if (!canvas.drawThemed(xyz.eaker.etuilib.render.ThemeSlot.LEFT_EAR, r.x(), r.y(), r.width(), r.height(), tint)) {
+                canvas.drawStandardPanel(r.x(), r.y(), r.width(), r.height(), tint);
+                canvas.fillRect(r.right() - 3, r.y() + 2, 3, r.height() - 4, canvas.theme().panelBg());
+            }
+        });
+        if (content != null) {
+            ear.addChild(content);
+        }
+        return ear;
+    }
+
+    /**
+     * Protruding right scroll-ear panel (seamless bevel border on top/right/bottom, open left seam).
+     */
+    public static UIElement scrollBarEar(State<Float> progress, int height) {
+        return wrapScrollEar(scrollBar(progress), height);
+    }
+
+    /**
+     * Protruding right scroll-ear panel bidirectionally bound to a ScrollView.
+     */
+    public static UIElement scrollBarEar(ScrollView scrollView, int height) {
+        return wrapScrollEar(scrollBar(scrollView), height);
+    }
+
+    private static UIElement wrapScrollEar(ScrollBar bar, int height) {
+        UIElement ear = new UIElement().padding(4);
+        ear.background((canvas, r) -> {
+            int tint = ear.effectiveTint();
+            if (!canvas.drawThemed(xyz.eaker.etuilib.render.ThemeSlot.SCROLL_EAR, r.x(), r.y(), r.width(), r.height(), tint)) {
+                canvas.drawStandardPanel(r.x(), r.y(), r.width(), r.height(), tint);
+                canvas.fillRect(r.x(), r.y() + 2, 3, r.height() - 4, canvas.theme().panelBg());
+            }
+        });
+        ear.addChild(bar.height(height));
+        return ear;
+    }
+}

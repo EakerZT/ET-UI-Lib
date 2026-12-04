@@ -1,0 +1,106 @@
+# 控件库与 `UI` 静态 DSL 手册
+
+所有控件均位于 `xyz.eaker.etuilib.widget`，推荐通过 `UI.*` 静态工厂构建。
+
+---
+
+## 1. 窗口框架与动态 Tab
+
+### 1.1 `WindowFrame`（`UI.window(frame -> ...)`）
+居中 Minecraft 主面板 + 四周无缝融合挂件。**居中坐标严格只按 `mainPanel` 计算**，因此右侧滚动条或左侧耳廓显隐时主面板**绝不左右抖动**。
+
+| 方法 | 说明 |
+| :--- | :--- |
+| `.body(UIElement content)` | 设置主面板内容（主面板自动套用 `ThemeSlot.PANEL` 样式并标记 `occupiesScreenSpace(true)`） |
+| `.titleTab(String title)` / `.titleTab(String, Integer textColor)` | 左上标题耳廓（自动与主面板顶边无缝融合） |
+| `.richTitleTab(Object component)` / `.richTitleTab(Object, Integer)` | 富文本左上标题耳廓 |
+| `.topRightTabs(DynamicTabController)` | 顶部动态 Tab 栏（3 层 `zIndex` 实现选中 Tab 与主面板无缝融合） |
+| `.leftTabs(DynamicTabController)` | 左侧竖排动态 Tab 栏 |
+| `.tabSize(w, h)` / `.tabGap(gap)` / `.tabIconSize(w, h)` / `.tabAlign(Align)` | 调整顶部 Tab 尺寸与对齐（默认 `22x22`, `gap=2`, `Align.END`） |
+| `.leftTabSize(w, h)` / `.leftTabGap(gap)` / `.leftTabOffsetY(y)` / `.leftTabIconSize(w, h)` | 调整左侧 Tab 尺寸与偏移 |
+| `.leftAttachment(UIElement, offsetY, gapFromPanel)` | 左侧悬浮工具栏（与主面板保持指定像素间距） |
+| `.addLeftEar(UIElement, offsetY)` / `.addLeftEarBottom(UIElement, bottomOffset)` / `.clearLeftEars()` | 左侧无缝融合耳廓（支持添加多个，配合 `UI.leftEar(content)`） |
+| `.rightAttachment(UIElement, offsetY)` | 右侧无缝融合耳廓（常配合 `UI.scrollBarEar(scrollView, h)` + `.visibleWhen(scrollView::canScroll)`） |
+| `.topAttachment(UIElement, offsetX)` / `.topAttachment(UIElement, offsetX, offsetY)` | 顶部附加组件 |
+| `.panelOffsetY(int offsetY)` | 垂直微调主面板居中偏移 |
+| `.mainPanel()` / `.mainPanelRect()` | 访问主面板节点或其全局矩形 |
+
+### 1.2 动态 Tab（`DynamicTabController` / `TabEntry` / `TabContent`）
+基于稳定字符串 ID 驱动，运行时动态增删 Tab 不会导致选中项错位；删除当前激活 Tab 时自动回退至相邻 Tab。
+
+```java
+DynamicTabController tabs = new DynamicTabController(
+    new TabEntry("main", "主控", Drawable.themed(ThemeSlot.ICON_BUTTON), () -> buildMainTab()),
+    TabEntry.ofRich("energy", Component.literal("能源仓"), energyIcon, () -> buildEnergyTab())
+);
+
+// 运行时动态增删/切换：
+tabs.addTab(new TabEntry("hatch_1", "输入总线", hatchIcon, this::buildHatchTab));
+tabs.removeTab("hatch_1");
+tabs.select("energy");
+tabs.setTabs(newTabList);
+
+// 挂载到 WindowFrame：
+UI.window(frame -> {
+    frame.titleTab("多方块控制器");
+    frame.topRightTabs(tabs);
+    frame.body(UI.tabContent(tabs));
+});
+```
+
+---
+
+## 2. 基础展示与交互控件
+
+| 控件 | DSL 工厂 | 关键配置方法 |
+| :--- | :--- | :--- |
+| **`Label`** | `UI.label(String)`<br>`UI.label(Supplier<String>)`<br>`UI.richLabel(Object)`<br>`UI.richLabel(Supplier<?>)` | `.text(...)` / `.richText(...)`<br>`.wrap(boolean)` / `.lineGap(int)`<br>`.color(int argb)` / `.color(IntSupplier)`<br>`.shadow(boolean)` |
+| **`Button`** | `UI.button(String)`<br>`UI.richButton(Object)`<br>`UI.iconButton(Drawable)` | `.style(Button.Style.TEXT \| ICON)`<br>`.icon(Drawable)` / `.iconPadding(int)` / `.iconSize(w, h)`<br>`.selectedWhen(BooleanSupplier)` / `.selectionMode(boolean)`<br>`.onlyWhen(BooleanSupplier)`（条件触发点击）<br>`.playSoundOnClick(boolean)` / `.hoverOverlay(Drawable)`<br>`.onClick(Consumer<UIEvent.MouseClick>)` |
+| **`TextField`** | `UI.textField(State<String>)` | `.maxLength(int)` / `.placeholder(String)`<br>`.numericOnly()` / `.validator(Predicate<String>)`<br>`.clearOnRightClick(boolean)`<br>`.borderColor(Integer)` / `.selectionColor(int)`<br>`.onSubmit(Consumer<String>)` / `.onCancel(Runnable)` |
+| **`InlineEditableLabel`** | `UI.inlineEditableLabel(State<String>)` | 双击或触发 `beginEdit()` 切换为内联输入框 + 确认/取消按钮<br>`.inputWidth(int)` / `.maxLength(int)` / `.validator(...)` / `.onCommit(Consumer<String>)` |
+| **`ProgressBar`** | `UI.progressBar(State<Float>)`<br>`UI.progressBar(Supplier<Float>)` | 接收 `[0.0, 1.0]` 归一化进度<br>`.direction(LEFT_TO_RIGHT \| RIGHT_TO_LEFT \| BOTTOM_TO_TOP \| TOP_TO_BOTTOM)`<br>`.colors(track, fill)` / `.borderColor(int)` / `.fillDrawable(Drawable)` |
+| **`ScrollBar`** | `UI.scrollBar(State<Float>)`<br>`UI.scrollBar(ScrollView)`<br>`UI.scrollBar(VirtualScrollList<?>)` | `.thumbHeight(int)`<br>右侧耳廓快捷封装：`UI.scrollBarEar(scrollView, height)` / `UI.scrollBarEar(virtualList, height)` |
+
+---
+
+## 3. 表单与配置控件
+
+| 控件 | DSL 工厂 | 关键配置方法 |
+| :--- | :--- | :--- |
+| **`Checkbox`** | `UI.checkbox(State<Boolean>)`<br>`UI.checkbox(State<Boolean>, String label)` | `.label(String)` / `.richLabel(...)`<br>`.boxSize(int)` / `.labelGap(int)` / `.textColor(int)`<br>`.onChange(Consumer<Boolean>)` |
+| **`Slider`** | `UI.slider(State<Float>, min, max [, step])`<br>`UI.intSlider(State<Integer>, min, max [, step])` | `.step(float)` / `.thumbWidth(int)` / `.wheelEnabled(boolean)`<br>`.format(Function<Float, ?>)` / `.formatInt(Function<Integer, ?>)`<br>`.onChange(Consumer<Float>)` |
+| **`RangeSlider`** | `UI.rangeSlider(lowState, highState, min, max, step)`<br>`UI.intRangeSlider(lowState, highState, min, max, step)` | 双滑块区间选择器<br>`.thumbWidth(int)` / `.rangeFillColor(int)`<br>`.format(BiFunction<Float, Float, ?>)` / `.formatInt(...)`<br>`.onChange(BiConsumer<Float, Float>)` |
+| **`Dropdown<T>`** | `UI.dropdown(State<T>, List<T>)`<br>`UI.dropdown(State<T>, Supplier<List<T>>)` | 基于 `OverlayStack` 弹出列表（自动边缘翻转）<br>`.labelFormatter(Function<T, ?>)`<br>`.itemHeight(int)` / `.maxPopupHeight(int)` / `.dimBackground(boolean)`<br>`.onSelect(Consumer<T>)` |
+| **`ColorPicker`** | `UI.colorPicker(State<Integer>)` | HSV 色板 + 色相条 + 可选 Alpha + Hex 输入<br>`.withAlpha(boolean)` / `.showHexLabel(boolean)` / `.onChange(Consumer<Integer>)` |
+
+---
+
+## 4. 容器、列表与弹出控件
+
+| 控件 | DSL 工厂 | 说明与关键方法 |
+| :--- | :--- | :--- |
+| **`DisplayPanel`** | `UI.displayPanel()`<br>`UI.displayPanel(boolean scrollable)` | 多行信息展示板（机器状态/日志等）；`.addLine(UIElement)` / `.clearLines()` / `.scrollView()` |
+| **`CollapsiblePanel`** | `UI.collapsiblePanel(title, icon, body)` | 可折叠抽屉面板；支持外部 `State<Boolean> expandedState`，`.toggle()` / `.setExpanded(boolean)` |
+| **`Dialog`** | `UI.dialog(title, content)` | 居中模态对话框；`dialog.openIn(uiRoot)` / `dialog.openIn(uiRoot, onDismiss)` / `dialog.close()` |
+| **`ChoicePopover<T>`** | `UI.choicePopover(options, cols, cellW, cellH, currentSupplier, onSelect)` | 网格图标/文字选择气泡；构造选项用 `ChoicePopover.Option.ofIcon(...)` / `ofText(...)`；打开用 `popover.openAnchored(uiRoot, anchor, placement)` |
+| **`VirtualScrollList<T>`** | `UI.virtualScrollList(ObservableList<T>, (idx, item) -> UIElement)` | **虚拟化滚动列表**：仅挂载可视窗口内的行，支持上万条数据流畅滚动。<br>`.columns(int)` / `.rowHeight(int)` / `.gap(colGap, rowGap)` / `.scrollStep(int)` |
+| **`PagedGrid<T>`** | `UI.pagedGrid(ObservableList<T> \| Supplier<List<T>>, (idx, item) -> UIElement)` | **分页网格**（专为 JIV 物品栏/书签栏设计）：支持动态避让矩形 `.exclusionRects(Supplier<List<Rect>>)`、滚轮翻页 `.wheelPaging(boolean)`、首尾循环 `.wrapPages(boolean)`、`nextPage()` / `prevPage()` / `currentPageState()` / `totalPagesState()` |
+
+---
+
+## 5. 资源槽位控件（均继承 `AbstractSlotWidget`）
+
+所有槽位默认 `18x18`，自动实现 `ResourceHoverable`（悬停时可被配方查看器读取当前物品/流体），并共享统一的 5 层装饰能力：
+- `.backgroundThemeSlot(String slotKey)`：自定义槽位背景主题槽
+- `.hintIcon(Drawable)` / `.hintOverlay(Drawable, HintMode.WHEN_EMPTY | ALWAYS)`：底纹提示图标（如电池/模具/液滴图标）
+- `.foregroundOverlay(Drawable)` / `.foregroundOverlay(Supplier<Drawable>)`：前景角标（如锁定/禁用红叉）
+- `.highlightOnHover(boolean)` / `.vanillaDualHighlight(boolean)` / `.hoverHighlightColor(int)`
+
+| 槽位控件 | DSL 工厂 | 用途与关键方法 |
+| :--- | :--- | :--- |
+| **`SlotWidget`** | `UI.slot(String key)`<br>`UI.slot(String key, String group)`<br>`UI.slot(int index)` | 绑定原版 `ETSlot` 真实容器槽位。**推荐用 `slotKey` 绑定**；`ETContainerScreen` 会在布局后自动同步 `ETSlot` 坐标与可见性。 |
+| **`PlayerInventoryWidget`** | `UI.playerInventory()` | 一键生成标准 `3x9` 背包 + `4px` 间距 + `1x9` 快捷栏，自动绑定 `player_inv_0..26` 与 `player_hotbar_0..8`。 |
+| **`FluidSlotWidget<F>`** | `UI.fluidSlot(fluidSup, amountSup, capacitySup)` | 流体储罐槽位；`.fluidRenderer(Function<F, Drawable>)`、`.fillBarMode(boolean)`、`.showAmountText(boolean)`、`.onInteract(...)`、内置 `FluidSlotWidget.formatFluidAmount(long mB)`。 |
+| **`GhostItemSlot<I>`** | `UI.ghostItemSlot(sampleSup, onSetSample)` | 幽灵物品过滤槽（实现 `GhostDropTarget`）；支持左键置入/右键清空/滚轮调量/从 JIV 拖拽投放。<br>`.carriedItemSupplier(...)` / `.itemRenderer(...)` / `.acceptFilter(...)` / `.dropConverter(...)` / `.onWheelAdjust(...)` |
+| **`GhostFluidSlot<F>`** | `UI.ghostFluidSlot(fluidSup, onSetFluid)` | 幽灵流体过滤槽（实现 `GhostDropTarget`）；支持从手持流体容器提取流体。<br>`.carriedStackSupplier(...)` / `.fluidExtractor(...)` / `.acceptFilter(...)` / `.fluidRenderer(...)` |
+| **`VirtualStorageSlot<K>`** | `UI.virtualStorageSlot(keySup, countSup)` | 大数量虚拟存储槽（如 AE/ME 终端格子）；`.iconRenderer(...)` / `.fluidUnit(boolean)` / `.onInteract(...)` / `VirtualStorageSlot.formatCompactCount(long)`。 |

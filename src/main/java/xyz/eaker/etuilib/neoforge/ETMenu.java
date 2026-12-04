@@ -1,0 +1,260 @@
+package xyz.eaker.etuilib.neoforge;
+
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.PacketDistributor;
+import xyz.eaker.etuilib.sync.SlotGroup;
+import xyz.eaker.etuilib.sync.SyncManager;
+import xyz.eaker.etuilib.sync.SyncTransport;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Base AbstractContainerMenu wired to ETUILib's SyncManager over NeoForge CustomPacketPayload,
+ * with built-in priority-driven SlotGroup quickMoveStack (Shift-click) transfer.
+ */
+public abstract class ETMenu extends AbstractContainerMenu {
+
+    public static final String GROUP_PLAYER_INVENTORY = "player_inventory";
+    public static final String GROUP_PLAYER_HOTBAR = "player_hotbar";
+
+    protected final Player player;
+    protected final SyncManager syncManager;
+
+    private final Map<String, List<Integer>> groupSlotIndices = new LinkedHashMap<>();
+    private final Map<Integer, String> slotToGroup = new HashMap<>();
+    private final Map<String, ETSlot> namedSlots = new LinkedHashMap<>();
+
+    protected ETMenu(MenuType<?> menuType, int containerId, Player player) {
+        super(menuType, containerId);
+        this.player = player;
+        boolean isClient = player.level().isClientSide();
+        this.syncManager = new SyncManager(isClient, new SyncTransport() {
+            @Override
+            public void sendToClient(String key, byte[] payload) {
+                if (player instanceof ServerPlayer serverPlayer) {
+                    PacketDistributor.sendToPlayer(serverPlayer, new SyncValueS2CPayload(containerId, key, payload));
+                }
+            }
+
+            @Override
+            public void sendToServer(String key, byte[] payload) {
+                if (player.level().isClientSide()) {
+                    ClientNetworkBridge.sendToServer(new SyncActionC2SPayload(containerId, key, payload));
+                }
+            }
+        });
+    }
+
+    public SyncManager syncManager() {
+        return syncManager;
+    }
+
+    /**
+     * Adds a container slot and binds it to a named SlotGroup for automatic Shift-click routing.
+     */
+    protected <S extends Slot> S addGroupedSlot(S slot, String groupName) {
+        addSlot(slot);
+        if (slot instanceof ETSlot etSlot && etSlot.slotKey() != null && !etSlot.slotKey().isEmpty()) {
+            namedSlots.putIfAbsent(etSlot.slotKey(), etSlot);
+        }
+        if (groupName != null && !groupName.isEmpty()) {
+            if (syncManager.slotGroup(groupName) == null) {
+                syncManager.registerSlotGroup(new SlotGroup(groupName, 0));
+            }
+            groupSlotIndices.computeIfAbsent(groupName, k -> new ArrayList<>()).add(slot.index);
+            slotToGroup.put(slot.index, groupName);
+            if (slot instanceof ETSlot etSlot && etSlot.groupName() == null) {
+                etSlot.group(groupName);
+            }
+        }
+        return slot;
+    }
+
+    /**
+     * Registers an {@link ETSlot} under a stable string key (append-only).
+     * If a slot with {@code key} already exists, returns the existing slot without mutating
+     * {@code AbstractContainerMenu.slots}.
+     */
+    protected ETSlot addNamedSlot(String key, ETSlot slot, String groupName) {
+        ETSlot existing = namedSlots.get(key);
+        if (existing != null) {
+            return existing;
+        }
+        slot.key(key);
+        namedSlots.put(key, slot);
+        return addGroupedSlot(slot, groupName);
+    }
+
+    /**
+     * Append-only slot lookup/creation by stable string key (safe across dynamic tab rebuilds).
+     */
+    protected ETSlot getOrCreateSlot(String key, java.util.function.Supplier<ETSlot> factory, String groupName) {
+        ETSlot existing = namedSlots.get(key);
+        if (existing != null) {
+            return existing;
+        }
+        ETSlot created = factory.get();
+        created.key(key);
+        namedSlots.put(key, created);
+        return addGroupedSlot(created, groupName);
+    }
+
+    public ETSlot slotByKey(String key) {
+        return key != null ? namedSlots.get(key) : null;
+    }
+
+    public int slotIndexByKey(String key) {
+        ETSlot slot = slotByKey(key);
+        return slot != null ? slot.index : -1;
+    }
+
+    /**
+     * Registers standard 27-slot player inventory + 9-slot hotbar whose coordinates are
+     * automatically synced from layout by {@link ETContainerScreen}.
+     */
+    protected void addPlayerInventorySlots(Inventory playerInventory) {
+        addPlayerInventorySlots(playerInventory, 0, 0);
+    }
+
+    /**
+     * Registers standard 27-slot player inventory + 9-slot hotbar with default priorities.
+     */
+    protected void addPlayerInventorySlots(Inventory playerInventory, int startX, int startY) {
+        if (syncManager.slotGroup(GROUP_PLAYER_INVENTORY) == null) {
+            syncManager.registerSlotGroup(new SlotGroup(GROUP_PLAYER_INVENTORY, 0));
+        }
+        if (syncManager.slotGroup(GROUP_PLAYER_HOTBAR) == null) {
+            syncManager.registerSlotGroup(new SlotGroup(GROUP_PLAYER_HOTBAR, -10));
+        }
+        // Main 3x9 inventory
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 9; col++) {
+                int idx = row * 9 + col;
+                addNamedSlot(
+                        "player_inv_" + idx,
+                        new ETSlot(playerInventory, idx + 9, startX + col * 18, startY + row * 18),
+                        GROUP_PLAYER_INVENTORY
+                );
+            }
+        }
+        // Hotbar 1x9 (4px gap below inventory, standard MC layout)
+        int hotbarY = startY + 58;
+        for (int col = 0; col < 9; col++) {
+            addNamedSlot(
+                    "player_hotbar_" + col,
+                    new ETSlot(playerInventory, col, startX + col * 18, hotbarY),
+                    GROUP_PLAYER_HOTBAR
+            );
+        }
+    }
+
+    @Override
+    public ItemStack quickMoveStack(Player player, int index) {
+        if (index < 0 || index >= slots.size()) {
+            return ItemStack.EMPTY;
+        }
+        Slot sourceSlot = slots.get(index);
+        if (!sourceSlot.isActive() || !sourceSlot.hasItem()) {
+            return ItemStack.EMPTY;
+        }
+
+        String sourceGroup = slotToGroup.get(index);
+        if (sourceGroup == null) {
+            return ItemStack.EMPTY;
+        }
+
+        ItemStack stack = sourceSlot.getItem();
+        ItemStack originalCopy = stack.copy();
+        boolean moved = false;
+
+        for (SlotGroup targetGroup : syncManager.targetSlotGroupsFor(sourceGroup)) {
+            List<Integer> targetIndices = groupSlotIndices.get(targetGroup.name());
+            if (targetIndices == null || targetIndices.isEmpty()) continue;
+            if (moveIntoActiveSlots(stack, targetIndices)) {
+                moved = true;
+            }
+            if (stack.isEmpty()) {
+                break;
+            }
+        }
+
+        if (!moved) {
+            return ItemStack.EMPTY;
+        }
+
+        if (stack.isEmpty()) {
+            sourceSlot.setByPlayer(ItemStack.EMPTY);
+        } else {
+            sourceSlot.setChanged();
+        }
+        if (stack.getCount() == originalCopy.getCount()) {
+            return ItemStack.EMPTY;
+        }
+        sourceSlot.onTake(player, stack);
+        return originalCopy;
+    }
+
+    /**
+     * Active-slot-aware item transfer (skips slots hidden on inactive dynamic tabs).
+     */
+    private boolean moveIntoActiveSlots(ItemStack stack, List<Integer> targetIndices) {
+        boolean movedAny = false;
+
+        // Pass 1: merge into existing matching stacks
+        if (stack.isStackable()) {
+            for (int slotIdx : targetIndices) {
+                if (stack.isEmpty()) break;
+                Slot target = slots.get(slotIdx);
+                if (!target.isActive() || !target.mayPlace(stack)) continue;
+                ItemStack existing = target.getItem();
+                if (!existing.isEmpty() && ItemStack.isSameItemSameComponents(stack, existing)) {
+                    int maxLimit = Math.min(target.getMaxStackSize(stack), stack.getMaxStackSize());
+                    int space = maxLimit - existing.getCount();
+                    if (space > 0) {
+                        int transfer = Math.min(space, stack.getCount());
+                        existing.grow(transfer);
+                        stack.shrink(transfer);
+                        target.setChanged();
+                        movedAny = true;
+                    }
+                }
+            }
+        }
+
+        // Pass 2: fill empty slots
+        if (!stack.isEmpty()) {
+            for (int slotIdx : targetIndices) {
+                if (stack.isEmpty()) break;
+                Slot target = slots.get(slotIdx);
+                if (!target.isActive() || !target.mayPlace(stack)) continue;
+                if (target.getItem().isEmpty()) {
+                    int maxLimit = Math.min(target.getMaxStackSize(stack), stack.getMaxStackSize());
+                    int transfer = Math.min(maxLimit, stack.getCount());
+                    if (transfer > 0) {
+                        target.setByPlayer(stack.split(transfer));
+                        target.setChanged();
+                        movedAny = true;
+                    }
+                }
+            }
+        }
+
+        return movedAny;
+    }
+
+    @Override
+    public void broadcastChanges() {
+        super.broadcastChanges();
+        syncManager.broadcastChanges();
+    }
+}
