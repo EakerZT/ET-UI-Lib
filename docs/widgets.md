@@ -92,7 +92,7 @@ UI.window(frame -> {
 ## 5. 资源槽位控件（均继承 `AbstractSlotWidget`）
 
 所有槽位默认 `18x18`，自动实现 `IResourceHoverable`（悬停时可被配方查看器读取当前物品/流体），并共享统一的 5 层装饰能力：
-- `.backgroundThemeSlot(String slotKey)`：自定义槽位背景主题槽
+- `.backgroundThemeSlot(String slotKey)` / `.showBackground(boolean)`：自定义槽位背景主题槽，或关闭槽位自身背景（便于嵌套在大输出槽等自定义外框背景图中）
 - `.hintIcon(IDrawable)` / `.hintOverlay(IDrawable, HintMode.WHEN_EMPTY | ALWAYS)`：底纹提示图标（如电池/模具/液滴图标）
 - `.foregroundOverlay(IDrawable)` / `.foregroundOverlay(Supplier<IDrawable>)`：前景角标（如锁定/禁用红叉）
 - `.highlightOnHover(boolean)` / `.vanillaDualHighlight(boolean)` / `.hoverHighlightColor(int)`

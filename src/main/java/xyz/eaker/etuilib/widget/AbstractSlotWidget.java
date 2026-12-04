@@ -35,6 +35,7 @@ public abstract class AbstractSlotWidget extends UIElement implements IResourceH
     }
 
     protected String backgroundThemeSlot = ThemeSlot.SLOT;
+    protected boolean showBackground = true;
     protected IDrawable hintOverlay;
     protected HintMode hintMode = HintMode.WHEN_EMPTY;
     protected Supplier<IDrawable> foregroundOverlaySupplier;
@@ -49,6 +50,11 @@ public abstract class AbstractSlotWidget extends UIElement implements IResourceH
 
     public AbstractSlotWidget backgroundThemeSlot(String slotKey) {
         this.backgroundThemeSlot = slotKey != null ? slotKey : ThemeSlot.SLOT;
+        return this;
+    }
+
+    public AbstractSlotWidget showBackground(boolean show) {
+        this.showBackground = show;
         return this;
     }
 
@@ -127,7 +133,7 @@ public abstract class AbstractSlotWidget extends UIElement implements IResourceH
     @Override
     protected void onRender(IUICanvas canvas) {
         int tint = effectiveTint();
-        if (background == null) {
+        if (showBackground && background == null) {
             if (!canvas.drawThemed(backgroundThemeSlot, globalRect.x(), globalRect.y(), globalRect.width(), globalRect.height(), tint)) {
                 canvas.drawSlotBackground(globalRect.x(), globalRect.y(), globalRect.width(), globalRect.height(), tint);
             }
@@ -135,8 +141,9 @@ public abstract class AbstractSlotWidget extends UIElement implements IResourceH
 
         Rect inner = innerRect();
         boolean hovered = highlightOnHover && isEffectivelyEnabled() && root != null && root.hoveredElement() == this;
+        boolean useVanillaSprite = vanillaDualHighlight && inner.width() == 16 && inner.height() == 16;
 
-        if (hovered && vanillaDualHighlight) {
+        if (hovered && useVanillaSprite) {
             canvas.drawThemed(ThemeSlot.SLOT_HIGHLIGHT_BACK, inner.x() - 4, inner.y() - 4, 24, 24);
         }
 
@@ -147,7 +154,7 @@ public abstract class AbstractSlotWidget extends UIElement implements IResourceH
         onRenderContent(canvas, inner);
 
         if (hovered) {
-            if (!vanillaDualHighlight || !canvas.drawThemed(ThemeSlot.SLOT_HIGHLIGHT_FRONT, inner.x() - 4, inner.y() - 4, 24, 24)) {
+            if (!useVanillaSprite || !canvas.drawThemed(ThemeSlot.SLOT_HIGHLIGHT_FRONT, inner.x() - 4, inner.y() - 4, 24, 24)) {
                 canvas.fillRect(inner.x(), inner.y(), inner.width(), inner.height(), hoverHighlightColor);
             }
         }
