@@ -751,6 +751,14 @@ public class UIRoot {
         return pressedElement;
     }
 
+    public double lastMouseX() {
+        return lastMouseX;
+    }
+
+    public double lastMouseY() {
+        return lastMouseY;
+    }
+
     /**
      * Resolves the active mouse cursor shape from the currently dragged or hovered element.
      */

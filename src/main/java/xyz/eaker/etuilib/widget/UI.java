@@ -98,6 +98,30 @@ public final class UI {
         return new Spacer(weight);
     }
 
+    public static CustomCanvas canvas() {
+        return new CustomCanvas();
+    }
+
+    public static CustomCanvas canvas(IDrawable painter) {
+        return new CustomCanvas(painter);
+    }
+
+    public static CustomCanvas canvas(int width, int height, IDrawable painter) {
+        CustomCanvas c = new CustomCanvas(painter);
+        c.size(width, height);
+        return c;
+    }
+
+    public static CustomCanvas canvas(CustomCanvas.IRenderer renderer) {
+        return new CustomCanvas(renderer);
+    }
+
+    public static CustomCanvas canvas(int width, int height, CustomCanvas.IRenderer renderer) {
+        CustomCanvas c = new CustomCanvas(renderer);
+        c.size(width, height);
+        return c;
+    }
+
     public static Label label(String text) {
         return new Label(text);
     }

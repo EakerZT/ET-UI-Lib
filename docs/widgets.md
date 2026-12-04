@@ -60,6 +60,7 @@ UI.window(frame -> {
 | **`InlineEditableLabel`** | `UI.inlineEditableLabel(State<String>)` | 双击或触发 `beginEdit()` 切换为内联输入框 + 确认/取消按钮<br>`.inputWidth(int)` / `.maxLength(int)` / `.validator(...)` / `.onCommit(Consumer<String>)` |
 | **`ProgressBar`** | `UI.progressBar(State<Float>)`<br>`UI.progressBar(Supplier<Float>)` | 接收 `[0.0, 1.0]` 归一化进度<br>`.direction(LEFT_TO_RIGHT \| RIGHT_TO_LEFT \| BOTTOM_TO_TOP \| TOP_TO_BOTTOM)`<br>`.colors(track, fill)` / `.borderColor(int)` / `.fillDrawable(IDrawable)` |
 | **`ScrollBar`** | `UI.scrollBar(State<Float>)`<br>`UI.scrollBar(ScrollView)`<br>`UI.scrollBar(VirtualScrollList<?>)` | `.thumbHeight(int)`<br>右侧耳廓快捷封装：`UI.scrollBarEar(scrollView, height)` / `UI.scrollBarEar(virtualList, height)` |
+| **`CustomCanvas`** | `UI.canvas(IDrawable)`<br>`UI.canvas(w, h, IDrawable)`<br>`UI.canvas(w, h, IRenderer)` | 完整事件系统的自绘画布（适合 3D 多方块查看器、实体预览、自定义配方动画等）<br>`.painter(IDrawable)` / `.renderer((canvas, rect, mx, my, hovered) -> ...)` / `.measurer(...)` / `.clipToBounds(boolean)`<br>`.onMouseDown` / `.onMouseUp` / `.onAnyEvent`（及 `UIElement` 全部点击/拖拽/滚轮/键盘/tick 回调） |
 
 ---
 
