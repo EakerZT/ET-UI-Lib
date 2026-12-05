@@ -128,9 +128,15 @@ public class ExampleMachineBlockEntity extends BlockEntity implements IETUIHolde
 protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
     // 传入 Player 即可：服务端自动开窗并同步给客户端，客户端安全忽略
     BlockEntityUIFactory.INSTANCE.open(player, pos);
+
+    // 需要按点击面打开不同 UI，或携带额外 NBT 参数时：
+    // BlockEntityUIFactory.INSTANCE.open(player, pos, hit.getDirection());
+    // BlockEntityUIFactory.INSTANCE.open(player, pos, hit.getDirection(), extraTag);
     return InteractionResult.SUCCESS;
 }
 ```
+
+在 `buildUI(ETUIContext<PosUIData> ctx)`、`uiTitle(PosUIData data)`、`stillValid(Player player, PosUIData data)` 中可通过 `ctx.data().side()`（点击的 `Direction`，未传时为 `null`）和 `ctx.data().extra()`（附加 `CompoundTag`，永不为 `null`）区分不同面或子配置界面。
 
 > **注意**：`buildUI(ctx)` 会在打开界面时于**服务端与客户端各执行一次**，方法体内请避免直接引用 `Minecraft.getInstance()` 等客户端专有类；如需区分端侧请使用 `ctx.isClient()`。
 

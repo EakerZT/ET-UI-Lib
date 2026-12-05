@@ -1,6 +1,8 @@
 package xyz.eaker.etuilib.neoforge;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,11 +27,24 @@ public final class BlockEntityUIFactory extends ETUIFactory<PosUIData> {
     @Override
     public void writeData(PosUIData data, RegistryFriendlyByteBuf buf) {
         buf.writeBlockPos(data.pos());
+        Direction side = data.side();
+        buf.writeByte(side != null ? side.get3DDataValue() : -1);
+        CompoundTag extra = data.extra();
+        if (extra != null && !extra.isEmpty()) {
+            buf.writeBoolean(true);
+            buf.writeNbt(extra);
+        } else {
+            buf.writeBoolean(false);
+        }
     }
 
     @Override
     public PosUIData readData(Player player, RegistryFriendlyByteBuf buf) {
-        return new PosUIData(player, buf.readBlockPos());
+        BlockPos pos = buf.readBlockPos();
+        int sideByte = buf.readByte();
+        Direction side = (sideByte >= 0 && sideByte < 6) ? Direction.from3DDataValue(sideByte) : null;
+        CompoundTag extra = buf.readBoolean() ? buf.readNbt() : new CompoundTag();
+        return new PosUIData(player, pos, side, extra);
     }
 
     @Override
@@ -46,20 +61,68 @@ public final class BlockEntityUIFactory extends ETUIFactory<PosUIData> {
     }
 
     public void open(ServerPlayer player, BlockPos pos) {
-        Objects.requireNonNull(player, "player");
-        Objects.requireNonNull(pos, "pos");
-        open(player, new PosUIData(player, pos));
+        open(player, pos, null, null);
     }
 
     public boolean open(Player player, BlockPos pos) {
+        return open(player, pos, null, null);
+    }
+
+    public void open(ServerPlayer player, BlockPos pos, Direction side) {
+        open(player, pos, side, null);
+    }
+
+    public boolean open(Player player, BlockPos pos, Direction side) {
+        return open(player, pos, side, null);
+    }
+
+    public void open(ServerPlayer player, BlockPos pos, CompoundTag extra) {
+        open(player, pos, null, extra);
+    }
+
+    public boolean open(Player player, BlockPos pos, CompoundTag extra) {
+        return open(player, pos, null, extra);
+    }
+
+    public void open(ServerPlayer player, BlockPos pos, Direction side, CompoundTag extra) {
+        Objects.requireNonNull(player, "player");
+        Objects.requireNonNull(pos, "pos");
+        open(player, new PosUIData(player, pos, side, extra));
+    }
+
+    public boolean open(Player player, BlockPos pos, Direction side, CompoundTag extra) {
         if (player instanceof ServerPlayer serverPlayer) {
-            open(serverPlayer, pos);
+            open(serverPlayer, pos, side, extra);
             return true;
         }
         return false;
     }
 
     public void open(ServerPlayer player, BlockEntity blockEntity) {
+        open(player, blockEntity, null, null);
+    }
+
+    public boolean open(Player player, BlockEntity blockEntity) {
+        return open(player, blockEntity, null, null);
+    }
+
+    public void open(ServerPlayer player, BlockEntity blockEntity, Direction side) {
+        open(player, blockEntity, side, null);
+    }
+
+    public boolean open(Player player, BlockEntity blockEntity, Direction side) {
+        return open(player, blockEntity, side, null);
+    }
+
+    public void open(ServerPlayer player, BlockEntity blockEntity, CompoundTag extra) {
+        open(player, blockEntity, null, extra);
+    }
+
+    public boolean open(Player player, BlockEntity blockEntity, CompoundTag extra) {
+        return open(player, blockEntity, null, extra);
+    }
+
+    public void open(ServerPlayer player, BlockEntity blockEntity, Direction side, CompoundTag extra) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(blockEntity, "blockEntity");
         if (blockEntity.isRemoved()) {
@@ -68,12 +131,12 @@ public final class BlockEntityUIFactory extends ETUIFactory<PosUIData> {
         if (blockEntity.getLevel() != player.level()) {
             throw new IllegalArgumentException("BlockEntity must be in the same level as the player");
         }
-        open(player, blockEntity.getBlockPos());
+        open(player, blockEntity.getBlockPos(), side, extra);
     }
 
-    public boolean open(Player player, BlockEntity blockEntity) {
+    public boolean open(Player player, BlockEntity blockEntity, Direction side, CompoundTag extra) {
         if (player instanceof ServerPlayer serverPlayer) {
-            open(serverPlayer, blockEntity);
+            open(serverPlayer, blockEntity, side, extra);
             return true;
         }
         return false;

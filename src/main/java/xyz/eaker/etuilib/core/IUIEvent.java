@@ -11,7 +11,16 @@ public sealed interface IUIEvent permits
         IUIEvent.MouseDrag,
         IUIEvent.KeyDown,
         IUIEvent.KeyUp,
-        IUIEvent.CharTyped {
+        IUIEvent.CharTyped,
+        IUIEvent.FocusGained,
+        IUIEvent.FocusLost {
+
+    enum FocusLostReason {
+        /** Focus moved to another widget, cleared via Escape/blank click, or changed programmatically. */
+        NORMAL,
+        /** Focus cleared because the owning {@link UIRoot} is being disposed (screen closed/switched). */
+        DISPOSE
+    }
 
     int MOD_SHIFT = 1;
     int MOD_CONTROL = 2;
@@ -127,6 +136,28 @@ public sealed interface IUIEvent permits
     record CharTyped(char codePoint, int modifiers, UIElement target, EventState state) implements IUIEvent {
         public CharTyped(char codePoint, int modifiers, UIElement target) {
             this(codePoint, modifiers, target, new EventState());
+        }
+    }
+
+    record FocusGained(UIElement target, EventState state) implements IUIEvent {
+        public FocusGained(UIElement target) {
+            this(target, new EventState());
+        }
+
+        @Override
+        public int modifiers() {
+            return 0;
+        }
+    }
+
+    record FocusLost(FocusLostReason reason, UIElement target, EventState state) implements IUIEvent {
+        public FocusLost(FocusLostReason reason, UIElement target) {
+            this(reason, target, new EventState());
+        }
+
+        @Override
+        public int modifiers() {
+            return 0;
         }
     }
 }

@@ -52,7 +52,11 @@ public class TextField extends UIElement {
     private final State<String> textState;
     private Predicate<String> validator = s -> true;
     private Consumer<String> onSubmit;
+    private Consumer<String> onBlur;
+    private boolean submitOnBlur = false;
     private Runnable onCancel;
+    private String lastCommittedText;
+    private boolean suppressNextBlurSubmit = false;
     private String placeholder = "";
     private Object richPlaceholder;
     private boolean clearOnRightClick = true;
@@ -68,6 +72,7 @@ public class TextField extends UIElement {
     public TextField(State<String> textState) {
         this.textState = textState;
         String initial = safeText();
+        this.lastCommittedText = initial;
         this.cursorPos = initial.length();
         this.selectionAnchor = this.cursorPos;
         focusable(true);
@@ -126,6 +131,31 @@ public class TextField extends UIElement {
     public TextField onSubmit(Consumer<String> onSubmit) {
         this.onSubmit = onSubmit;
         return this;
+    }
+
+    /**
+     * Registers a callback invoked whenever this field loses focus (including normal focus changes,
+     * Escape cancellation, and {@link xyz.eaker.etuilib.core.UIRoot#dispose()}).
+     */
+    public TextField onBlur(Consumer<String> onBlur) {
+        this.onBlur = onBlur;
+        return this;
+    }
+
+    /**
+     * Enables automatic submission via {@link #onSubmit(Consumer)} on normal focus loss (clicking
+     * another widget, Tab navigation, or clicking empty space) when the text passes {@link #validator(Predicate)}
+     * and has changed since focus was gained or last submitted.
+     *
+     * <p>Skipped on Escape cancellation and on {@link xyz.eaker.etuilib.core.UIRoot#dispose()}.
+     */
+    public TextField submitOnBlur(boolean submitOnBlur) {
+        this.submitOnBlur = submitOnBlur;
+        return this;
+    }
+
+    public TextField submitOnBlur() {
+        return submitOnBlur(true);
     }
 
     public TextField onCancel(Runnable onCancel) {
@@ -243,6 +273,32 @@ public class TextField extends UIElement {
 
     @Override
     public void onEvent(IUIEvent event) {
+        if (event instanceof IUIEvent.FocusGained) {
+            this.suppressNextBlurSubmit = false;
+            this.lastCommittedText = safeText();
+            resetBlink();
+            return;
+        }
+        if (event instanceof IUIEvent.FocusLost lost) {
+            this.selectionAnchor = this.cursorPos;
+            boolean suppressed = this.suppressNextBlurSubmit;
+            this.suppressNextBlurSubmit = false;
+            String text = safeText();
+            if (onBlur != null) {
+                onBlur.accept(text);
+            }
+            if (submitOnBlur
+                    && isEffectivelyEnabled()
+                    && lost.reason() == IUIEvent.FocusLostReason.NORMAL
+                    && !suppressed
+                    && onSubmit != null
+                    && validator.test(text)
+                    && !text.equals(lastCommittedText)) {
+                lastCommittedText = text;
+                onSubmit.accept(text);
+            }
+            return;
+        }
         if (!isEffectivelyEnabled()) {
             if (event instanceof IUIEvent.MouseDown || event instanceof IUIEvent.KeyDown || event instanceof IUIEvent.CharTyped) {
                 event.consume();
@@ -376,6 +432,7 @@ public class TextField extends UIElement {
                 return true;
             }
             case KEY_ENTER, KEY_KP_ENTER -> {
+                lastCommittedText = text;
                 if (onSubmit != null) {
                     onSubmit.accept(text);
                 }
@@ -385,6 +442,7 @@ public class TextField extends UIElement {
                 if (onCancel != null) {
                     onCancel.run();
                 }
+                suppressNextBlurSubmit = true;
                 if (root != null) {
                     root.setFocused(null);
                 }

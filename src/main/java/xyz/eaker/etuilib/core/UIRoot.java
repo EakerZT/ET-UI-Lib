@@ -214,6 +214,7 @@ public class UIRoot {
      * reactive effects and subscriptions.
      */
     public void dispose() {
+        setFocused(null, IUIEvent.FocusLostReason.DISPOSE);
         cancelDrag();
         globalKeyListeners.clear();
         globalKeyUpListeners.clear();
@@ -221,7 +222,6 @@ public class UIRoot {
             overlays.clear(layer);
         }
         baseContent.attachRoot(null);
-        focusedElement = null;
         hoveredElement = null;
         pressedElement = null;
     }
@@ -449,7 +449,7 @@ public class UIRoot {
         UIElement prevFocus = this.focusedElement;
         Runnable wrappedDismiss = () -> {
             if (prevFocus != null && prevFocus.root() == this && prevFocus.isVisible()) {
-                this.focusedElement = prevFocus;
+                setFocused(prevFocus);
             }
             if (onDismiss != null) {
                 onDismiss.run();
@@ -751,7 +751,21 @@ public class UIRoot {
     }
 
     public void setFocused(UIElement element) {
+        setFocused(element, IUIEvent.FocusLostReason.NORMAL);
+    }
+
+    private void setFocused(UIElement element, IUIEvent.FocusLostReason lostReason) {
+        UIElement prev = this.focusedElement;
+        if (prev == element) {
+            return;
+        }
         this.focusedElement = element;
+        if (prev != null) {
+            prev.onEvent(new IUIEvent.FocusLost(lostReason, prev));
+        }
+        if (element != null && this.focusedElement == element) {
+            element.onEvent(new IUIEvent.FocusGained(element));
+        }
     }
 
     public UIElement focusedElement() {
