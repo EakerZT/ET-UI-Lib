@@ -5,15 +5,19 @@ import xyz.eaker.etuilib.core.UICursor;
 import xyz.eaker.etuilib.core.IUIEvent;
 import xyz.eaker.etuilib.render.IDrawable;
 import xyz.eaker.etuilib.render.IUICanvas;
+import xyz.eaker.etuilib.render.UITheme;
 
+import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 /**
- * Fluid tank/slot widget supporting bottom-up fluid fill level rendering, compact mB/B formatting,
- * container click callbacks (fill/drain), underlay hint icons, and {@link xyz.eaker.etuilib.core.IResourceHoverable}.
+ * Fluid tank/slot widget supporting bottom-up fluid fill level rendering, compact mB formatting
+ * (e.g. {@code 1}, {@code 1K}, {@code 1M}, or {@code 1mB}, {@code 1KmB}, {@code 1MmB} with unit enabled),
+ * theme-inherited amount display flags, container click callbacks (fill/drain), underlay hint icons,
+ * and {@link xyz.eaker.etuilib.core.IResourceHoverable}.
  */
 public class FluidSlotWidget<F> extends AbstractSlotWidget {
 
@@ -23,6 +27,8 @@ public class FluidSlotWidget<F> extends AbstractSlotWidget {
     private Function<F, IDrawable> fluidRenderer;
     private Consumer<IUIEvent.MouseClick> onInteract;
     private boolean showAmountText = true;
+    private Boolean showUnit;
+    private Boolean formatAmount;
     private boolean fillBarMode = true;
 
     public FluidSlotWidget(Supplier<F> fluidSupplier, LongSupplier amountSupplier, LongSupplier capacitySupplier) {
@@ -45,6 +51,34 @@ public class FluidSlotWidget<F> extends AbstractSlotWidget {
     public FluidSlotWidget<F> showAmountText(boolean show) {
         this.showAmountText = show;
         return this;
+    }
+
+    /**
+     * Overrides whether the {@code mB} unit suffix is shown. When not set, inherits {@link UITheme#fluidShowUnit()}
+     * (default {@code false}).
+     */
+    public FluidSlotWidget<F> showUnit(boolean showUnit) {
+        this.showUnit = showUnit;
+        return this;
+    }
+
+    /**
+     * Overrides whether large mB amounts are compacted with SI prefixes ({@code K/M/G/T...}).
+     * When not set, inherits {@link UITheme#fluidFormatAmount()} (default {@code true}).
+     */
+    public FluidSlotWidget<F> formatAmount(boolean formatAmount) {
+        this.formatAmount = formatAmount;
+        return this;
+    }
+
+    public boolean resolvedShowUnit(UITheme theme) {
+        if (showUnit != null) return showUnit;
+        return theme != null && theme.fluidShowUnit();
+    }
+
+    public boolean resolvedFormatAmount(UITheme theme) {
+        if (formatAmount != null) return formatAmount;
+        return theme == null || theme.fluidFormatAmount();
     }
 
     public FluidSlotWidget<F> fillBarMode(boolean fillByRatio) {
@@ -75,8 +109,7 @@ public class FluidSlotWidget<F> extends AbstractSlotWidget {
     @Override
     public UICursor resolvedCursor() {
         if (cursor != null) return cursor;
-        if (!isEffectivelyEnabled()) return UICursor.NOT_ALLOWED;
-        return onInteract != null ? UICursor.POINTER : UICursor.DEFAULT;
+        return isEffectivelyEnabled() ? UICursor.DEFAULT : UICursor.NOT_ALLOWED;
     }
 
     @Override
@@ -101,7 +134,8 @@ public class FluidSlotWidget<F> extends AbstractSlotWidget {
         }
 
         if (showAmountText) {
-            String text = formatFluidAmount(amount);
+            UITheme theme = canvas.theme();
+            String text = formatFluidAmount(amount, resolvedShowUnit(theme), resolvedFormatAmount(theme));
             int tw = canvas.measureTextWidth(text);
             int tx = inner.right() - tw;
             int ty = inner.bottom() - canvas.fontHeight() + 1;
@@ -122,7 +156,6 @@ public class FluidSlotWidget<F> extends AbstractSlotWidget {
             return;
         }
         if (event instanceof IUIEvent.MouseClick click && onInteract != null) {
-            if (root != null) root.playClickSound();
             onInteract.accept(click);
             click.consume();
             return;
@@ -131,14 +164,34 @@ public class FluidSlotWidget<F> extends AbstractSlotWidget {
     }
 
     public static String formatFluidAmount(long millibuckets) {
-        if (millibuckets < 1000L) return millibuckets + "mB";
-        if (millibuckets < 1_000_000L) {
-            double buckets = millibuckets / 1000.0;
-            return buckets == Math.floor(buckets) ? ((long) buckets) + "B" : String.format("%.1fB", buckets);
+        return formatFluidAmount(millibuckets, false, true);
+    }
+
+    public static String formatFluidAmount(long millibuckets, boolean showUnit, boolean formatAmount) {
+        long amount = Math.max(0L, millibuckets);
+        String number = formatAmount ? formatCompactMillibuckets(amount) : Long.toString(amount);
+        return showUnit ? number + "mB" : number;
+    }
+
+    private static String formatCompactMillibuckets(long millibuckets) {
+        if (millibuckets < 1_000L) return Long.toString(millibuckets);
+        if (millibuckets < 1_000_000L) return formatScaled(millibuckets, 1_000.0, "K");
+        if (millibuckets < 1_000_000_000L) return formatScaled(millibuckets, 1_000_000.0, "M");
+        if (millibuckets < 1_000_000_000_000L) return formatScaled(millibuckets, 1_000_000_000.0, "G");
+        if (millibuckets < 1_000_000_000_000_000L) return formatScaled(millibuckets, 1_000_000_000_000.0, "T");
+        if (millibuckets < 1_000_000_000_000_000_000L) return formatScaled(millibuckets, 1_000_000_000_000_000.0, "P");
+        return formatScaled(millibuckets, 1_000_000_000_000_000_000.0, "E");
+    }
+
+    private static String formatScaled(long value, double divisor, String suffix) {
+        double scaled = value / divisor;
+        if (scaled >= 100.0 || scaled == Math.floor(scaled)) {
+            return ((long) Math.floor(scaled)) + suffix;
         }
-        if (millibuckets < 1_000_000_000L) {
-            return String.format("%.1fKB", millibuckets / 1_000_000.0);
+        long tenths = Math.round(scaled * 10.0);
+        if (tenths % 10L == 0L) {
+            return (tenths / 10L) + suffix;
         }
-        return String.format("%.1fMB", millibuckets / 1_000_000_000.0);
+        return String.format(Locale.ROOT, "%.1f%s", tenths / 10.0, suffix);
     }
 }

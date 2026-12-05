@@ -74,7 +74,7 @@ public class VirtualStorageSlot<K> extends AbstractSlotWidget {
             }
         }
 
-        String label = fluidUnit ? FluidSlotWidget.formatFluidAmount(count) : formatCompactCount(count);
+        String label = fluidUnit ? FluidSlotWidget.formatFluidAmount(count, true, true) : formatCompactCount(count);
         if (!label.isEmpty()) {
             int tw = canvas.measureTextWidth(label);
             int tx = inner.right() - tw;
@@ -110,7 +110,9 @@ public class VirtualStorageSlot<K> extends AbstractSlotWidget {
         if (count < 1_000_000L) return formatScaled(count, 1_000.0, "K");
         if (count < 1_000_000_000L) return formatScaled(count, 1_000_000.0, "M");
         if (count < 1_000_000_000_000L) return formatScaled(count, 1_000_000_000.0, "G");
-        return formatScaled(count, 1_000_000_000_000.0, "T");
+        if (count < 1_000_000_000_000_000L) return formatScaled(count, 1_000_000_000_000.0, "T");
+        if (count < 1_000_000_000_000_000_000L) return formatScaled(count, 1_000_000_000_000_000_000.0, "P");
+        return formatScaled(count, 1_000_000_000_000_000_000.0, "E");
     }
 
     private static String formatScaled(long value, double divisor, String suffix) {

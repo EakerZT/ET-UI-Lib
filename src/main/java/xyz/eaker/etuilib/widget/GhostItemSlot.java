@@ -84,7 +84,6 @@ public class GhostItemSlot<I> extends AbstractSlotWidget implements IGhostDropTa
         }
         I converted = dropConverter != null ? dropConverter.apply(ingredient) : (I) ingredient;
         if (converted == null) return false;
-        if (root != null) root.playClickSound();
         onSetSample.accept(converted);
         return true;
     }
@@ -125,7 +124,6 @@ public class GhostItemSlot<I> extends AbstractSlotWidget implements IGhostDropTa
             if (click.button() == 1 || click.button() == 2) {
                 // Right/middle click clears filter sample
                 if (hoveredResource() != null) {
-                    if (root != null) root.playClickSound();
                     onSetSample.accept(null);
                 }
                 click.consume();
@@ -135,11 +133,9 @@ public class GhostItemSlot<I> extends AbstractSlotWidget implements IGhostDropTa
                 I carried = carriedItemSupplier != null ? carriedItemSupplier.get() : null;
                 if (carried == null) {
                     if (hoveredResource() != null) {
-                        if (root != null) root.playClickSound();
                         onSetSample.accept(null);
                     }
                 } else if (acceptFilter == null || acceptFilter.test(carried)) {
-                    if (root != null) root.playClickSound();
                     onSetSample.accept(carried);
                 }
                 click.consume();

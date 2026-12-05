@@ -87,15 +87,26 @@ class WidgetsBatch2Test {
         root.layoutIfNeeded();
 
         assertEquals(2500f / 16000f, slot.fillRatio(), 0.001f);
-        assertEquals("500mB", FluidSlotWidget.formatFluidAmount(500));
-        assertEquals("2B", FluidSlotWidget.formatFluidAmount(2000));
-        assertEquals("2.5B", FluidSlotWidget.formatFluidAmount(2500));
+        assertEquals("500", FluidSlotWidget.formatFluidAmount(500));
+        assertEquals("2K", FluidSlotWidget.formatFluidAmount(2000));
+        assertEquals("2.5K", FluidSlotWidget.formatFluidAmount(2500));
+        assertEquals("1M", FluidSlotWidget.formatFluidAmount(1_000_000));
+        assertEquals("1G", FluidSlotWidget.formatFluidAmount(1_000_000_000L));
+        assertEquals("1mB", FluidSlotWidget.formatFluidAmount(1, true, true));
+        assertEquals("1KmB", FluidSlotWidget.formatFluidAmount(1_000, true, true));
+        assertEquals("2.5KmB", FluidSlotWidget.formatFluidAmount(2_500, true, true));
+        assertEquals("1MmB", FluidSlotWidget.formatFluidAmount(1_000_000, true, true));
+        assertEquals("1GmB", FluidSlotWidget.formatFluidAmount(1_000_000_000L, true, true));
+        assertEquals("1TmB", FluidSlotWidget.formatFluidAmount(1_000_000_000_000L, true, true));
+        assertEquals("2500", FluidSlotWidget.formatFluidAmount(2_500, false, false));
+        assertEquals("2500mB", FluidSlotWidget.formatFluidAmount(2_500, true, false));
 
-        // Hover reports fluid resource to UIRoot.hoveredResource()
+        // Hover reports fluid resource to UIRoot.hoveredResource() and keeps DEFAULT cursor (not POINTER)
         double cx = slot.globalRect().x() + 9;
         double cy = slot.globalRect().y() + 9;
         root.onMouseMove(cx, cy);
         assertEquals("water", root.hoveredResource());
+        assertEquals(xyz.eaker.etuilib.core.UICursor.DEFAULT, slot.resolvedCursor());
 
         // Clicking invokes interact callback
         root.onMouseDown(cx, cy, 0);

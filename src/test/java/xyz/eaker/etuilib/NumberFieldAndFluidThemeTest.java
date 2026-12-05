@@ -1,7 +1,10 @@
 package xyz.eaker.etuilib;
 
 import org.junit.jupiter.api.Test;
+import xyz.eaker.etuilib.core.Rect;
 import xyz.eaker.etuilib.core.UIRoot;
+import xyz.eaker.etuilib.render.IUICanvas;
+import xyz.eaker.etuilib.render.TextureSpec;
 import xyz.eaker.etuilib.render.ThemeSlot;
 import xyz.eaker.etuilib.render.UITheme;
 import xyz.eaker.etuilib.sync.ISyncCodec;
@@ -13,10 +16,14 @@ import xyz.eaker.etuilib.widget.GhostFluidSlot;
 import xyz.eaker.etuilib.widget.NumberField;
 import xyz.eaker.etuilib.widget.UI;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class NumberFieldAndFluidThemeTest {
 
@@ -50,6 +57,57 @@ class NumberFieldAndFluidThemeTest {
         GhostFluidSlot<Object> ghost = UI.ghostFluidSlot(() -> null, f -> {});
         assertNotNull(tank);
         assertNotNull(ghost);
+        assertFalse(UITheme.VANILLA.fluidShowUnit());
+        assertTrue(UITheme.VANILLA.fluidFormatAmount());
+    }
+
+    private static IUICanvas textRecordingCanvas(UITheme theme, List<String> drawnTexts) {
+        return new IUICanvas() {
+            @Override public UITheme theme() { return theme; }
+            @Override public void fillRect(int x, int y, int width, int height, int argb) {}
+            @Override public void drawBorder(int x, int y, int width, int height, int argb) {}
+            @Override public void drawTexture(TextureSpec spec, int x, int y, int width, int height, int tintArgb) {}
+            @Override public void drawText(String text, int x, int y, int argb, boolean shadow) { drawnTexts.add(text); }
+            @Override public int measureTextWidth(String text) { return text.length() * 6; }
+            @Override public int fontHeight() { return 9; }
+            @Override public void pushScissor(Rect rect) {}
+            @Override public void popScissor() {}
+            @Override public void pushTranslate(int dx, int dy) {}
+            @Override public void popTranslate() {}
+        };
+    }
+
+    @Test
+    void fluidSlotInheritsThemeDisplayFlagsAndAllowsPerSlotOverride() {
+        UITheme themeWithUnitRaw = UITheme.builder("test:unit_raw", "Unit Raw")
+                .parent(UITheme.VANILLA)
+                .flagByName("fluidShowUnit", true)
+                .flagByName("fluidFormatAmount", false)
+                .build();
+        UITheme childTheme = UITheme.builder("test:child", "Child")
+                .parent(themeWithUnitRaw)
+                .build();
+        assertTrue(childTheme.fluidShowUnit());
+        assertFalse(childTheme.fluidFormatAmount());
+
+        FluidSlotWidget<String> inheritedSlot = UI.fluidSlot(() -> "water", () -> 2_500L, () -> 16_000L);
+        FluidSlotWidget<String> overrideSlot = UI.fluidSlot(() -> "water", () -> 2_500L, () -> 16_000L)
+                .showUnit(false)
+                .formatAmount(true);
+
+        UIRoot root = new UIRoot(UI.row(inheritedSlot, overrideSlot));
+        root.resize(100, 40);
+        root.layoutIfNeeded();
+
+        // Default VANILLA theme: showUnit=false, formatAmount=true -> both render "2.5K"
+        List<String> vanillaTexts = new ArrayList<>();
+        root.renderBase(textRecordingCanvas(UITheme.VANILLA, vanillaTexts));
+        assertEquals(List.of("2.5K", "2.5K"), vanillaTexts);
+
+        // Custom theme (showUnit=true, formatAmount=false): inheritedSlot uses theme -> "2500mB", overrideSlot keeps "2.5K"
+        List<String> customTexts = new ArrayList<>();
+        root.renderBase(textRecordingCanvas(childTheme, customTexts));
+        assertEquals(List.of("2500mB", "2.5K"), customTexts);
     }
 
     @Test

@@ -147,6 +147,7 @@ UITheme custom = UITheme.builder("mymod:amber", "Amber")
     .slotHighlightOutset(4)
     .scrollbarMetrics(1, 12, 15) // trackPadding, thumbWidth, thumbHeight
     .inputPadding(4)
+    .fluidAmountDisplay(false, true) // fluidShowUnit (默认 false), fluidFormatAmount (默认 true)
     .nineSlice("mymod:custom_tank", "mymod:textures/gui/tank.png", 32, 32, 4)
     .buildAndRegister();
 
@@ -188,7 +189,9 @@ UITheme flat = UITheme.builder("mymod:flat", "Flat")
     "scrollbarThumbWidth": 12,
     "scrollbarThumbHeight": 15,
     "inputPadding": 4,
-    "inactiveTabInset": 0
+    "inactiveTabInset": 0,
+    "fluidShowUnit": false,
+    "fluidFormatAmount": true
   },
   "tints": {
     "slot": "#FF3D2B1A",

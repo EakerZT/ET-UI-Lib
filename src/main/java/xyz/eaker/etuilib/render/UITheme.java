@@ -67,6 +67,8 @@ public final class UITheme {
     private final int scrollbarThumbHeight;
     private final int inputPadding;
     private final int inactiveTabInset;
+    private final boolean fluidShowUnit;
+    private final boolean fluidFormatAmount;
 
     private UITheme(Builder b) {
         this.id = Objects.requireNonNull(b.id, "theme id must not be null");
@@ -113,6 +115,8 @@ public final class UITheme {
         this.scrollbarThumbHeight = b.scrollbarThumbHeight;
         this.inputPadding = b.inputPadding;
         this.inactiveTabInset = b.inactiveTabInset;
+        this.fluidShowUnit = b.fluidShowUnit;
+        this.fluidFormatAmount = b.fluidFormatAmount;
     }
 
     /** Classic Minecraft light gray 3D bevel style with default procedural-generated textures. */
@@ -387,6 +391,8 @@ public final class UITheme {
     public int scrollbarThumbHeight() { return scrollbarThumbHeight; }
     public int inputPadding() { return inputPadding; }
     public int inactiveTabInset() { return inactiveTabInset; }
+    public boolean fluidShowUnit() { return fluidShowUnit; }
+    public boolean fluidFormatAmount() { return fluidFormatAmount; }
 
     public static final class Builder {
         private final String id;
@@ -435,6 +441,8 @@ public final class UITheme {
         private int scrollbarThumbHeight = 15;
         private int inputPadding = 4;
         private int inactiveTabInset = 0;
+        private boolean fluidShowUnit = false;
+        private boolean fluidFormatAmount = true;
 
         private Builder(String id, String name) {
             this.id = Objects.requireNonNull(id);
@@ -493,6 +501,8 @@ public final class UITheme {
             this.scrollbarThumbHeight = parent.scrollbarThumbHeight;
             this.inputPadding = parent.inputPadding;
             this.inactiveTabInset = parent.inactiveTabInset;
+            this.fluidShowUnit = parent.fluidShowUnit;
+            this.fluidFormatAmount = parent.fluidFormatAmount;
             return this;
         }
 
@@ -766,6 +776,24 @@ public final class UITheme {
             return this;
         }
 
+        /** Default whether {@link xyz.eaker.etuilib.widget.FluidSlotWidget} appends the {@code mB} unit suffix. */
+        public Builder fluidShowUnit(boolean fluidShowUnit) {
+            this.fluidShowUnit = fluidShowUnit;
+            return this;
+        }
+
+        /** Default whether {@link xyz.eaker.etuilib.widget.FluidSlotWidget} compacts large mB amounts (K/M/G/T...). */
+        public Builder fluidFormatAmount(boolean fluidFormatAmount) {
+            this.fluidFormatAmount = fluidFormatAmount;
+            return this;
+        }
+
+        public Builder fluidAmountDisplay(boolean showUnit, boolean formatAmount) {
+            this.fluidShowUnit = showUnit;
+            this.fluidFormatAmount = formatAmount;
+            return this;
+        }
+
         public Builder metricByName(String key, int value) {
             if (key == null) return this;
             switch (key) {
@@ -788,6 +816,8 @@ public final class UITheme {
             switch (key) {
                 case "panelTextShadow" -> panelTextShadow(value);
                 case "buttonTextShadow" -> buttonTextShadow(value);
+                case "fluidShowUnit" -> fluidShowUnit(value);
+                case "fluidFormatAmount" -> fluidFormatAmount(value);
                 default -> {}
             }
             return this;

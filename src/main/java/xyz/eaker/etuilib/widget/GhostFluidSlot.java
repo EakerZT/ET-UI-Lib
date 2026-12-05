@@ -84,7 +84,6 @@ public class GhostFluidSlot<F> extends AbstractSlotWidget implements IGhostDropT
         }
         F extracted = extractFluid(ingredient);
         if (extracted == null) return false;
-        if (root != null) root.playClickSound();
         onSetFluid.accept(extracted);
         return true;
     }
@@ -105,7 +104,7 @@ public class GhostFluidSlot<F> extends AbstractSlotWidget implements IGhostDropT
     @Override
     public UICursor resolvedCursor() {
         if (cursor != null) return cursor;
-        return isEffectivelyEnabled() ? UICursor.POINTER : UICursor.NOT_ALLOWED;
+        return isEffectivelyEnabled() ? UICursor.DEFAULT : UICursor.NOT_ALLOWED;
     }
 
     @Override
@@ -137,7 +136,6 @@ public class GhostFluidSlot<F> extends AbstractSlotWidget implements IGhostDropT
         if (event instanceof IUIEvent.MouseClick click && onSetFluid != null) {
             if (click.button() == 1 || click.button() == 2) {
                 if (hoveredResource() != null) {
-                    if (root != null) root.playClickSound();
                     onSetFluid.accept(null);
                 }
                 click.consume();
@@ -147,14 +145,12 @@ public class GhostFluidSlot<F> extends AbstractSlotWidget implements IGhostDropT
                 Object carried = carriedStackSupplier != null ? carriedStackSupplier.get() : null;
                 if (carried == null) {
                     if (hoveredResource() != null) {
-                        if (root != null) root.playClickSound();
                         onSetFluid.accept(null);
                     }
                 } else {
                     F extracted = extractFluid(carried);
                     // Reject non-fluid items silently without clearing existing filter
                     if (extracted != null && (acceptFilter == null || acceptFilter.test(carried))) {
-                        if (root != null) root.playClickSound();
                         onSetFluid.accept(extracted);
                     }
                 }
