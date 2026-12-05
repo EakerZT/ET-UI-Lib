@@ -9,6 +9,7 @@ public final class OverlayEntry {
 
     private final OverlayLayer layer;
     private final UIElement content;
+    private final UIElement anchorElement;
     private final Supplier<Rect> anchorSupplier;
     private final PopoverPlacement placement;
     private final int offset;
@@ -41,9 +42,25 @@ public final class OverlayEntry {
             boolean dimBackground,
             Runnable onDismiss
     ) {
+        this(layer, content, null, anchorSupplier, placement, offset, dismissOnOutsideClick, modal, dimBackground, onDismiss);
+    }
+
+    public OverlayEntry(
+            OverlayLayer layer,
+            UIElement content,
+            UIElement anchorElement,
+            Supplier<Rect> anchorSupplier,
+            PopoverPlacement placement,
+            int offset,
+            boolean dismissOnOutsideClick,
+            boolean modal,
+            boolean dimBackground,
+            Runnable onDismiss
+    ) {
         this.layer = layer;
         this.content = content;
-        this.anchorSupplier = anchorSupplier;
+        this.anchorElement = anchorElement;
+        this.anchorSupplier = anchorSupplier != null ? anchorSupplier : (anchorElement != null ? anchorElement::globalRect : null);
         this.placement = placement;
         this.offset = offset;
         this.dismissOnOutsideClick = dismissOnOutsideClick;
@@ -58,6 +75,14 @@ public final class OverlayEntry {
 
     public UIElement content() {
         return content;
+    }
+
+    /**
+     * Optional anchor element whose mount/visibility lifecycle controls automatic dismissal
+     * of this overlay when the anchor is unmounted (e.g. tab switch) or hidden.
+     */
+    public UIElement anchorElement() {
+        return anchorElement;
     }
 
     public Supplier<Rect> anchorSupplier() {

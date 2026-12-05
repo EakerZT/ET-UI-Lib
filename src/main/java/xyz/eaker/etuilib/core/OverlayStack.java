@@ -61,7 +61,41 @@ public class OverlayStack {
         return !layers.get(layer).isEmpty();
     }
 
+    /**
+     * Automatically dismisses any overlay whose {@link OverlayEntry#anchorElement()} has been
+     * unmounted from {@link #root} or hidden (including via an invisible ancestor, e.g. tab switch).
+     */
+    public void pruneDetachedOverlays() {
+        for (OverlayLayer layer : OverlayLayer.values()) {
+            List<OverlayEntry> list = layers.get(layer);
+            if (list.isEmpty()) continue;
+            List<OverlayEntry> toRemove = null;
+            for (OverlayEntry entry : list) {
+                UIElement anchor = entry.anchorElement();
+                if (anchor != null && (anchor.root() != root || !isEffectivelyVisible(anchor))) {
+                    if (toRemove == null) toRemove = new ArrayList<>();
+                    toRemove.add(entry);
+                }
+            }
+            if (toRemove != null) {
+                for (OverlayEntry entry : toRemove) {
+                    remove(entry);
+                }
+            }
+        }
+    }
+
+    private static boolean isEffectivelyVisible(UIElement element) {
+        UIElement cur = element;
+        while (cur != null) {
+            if (!cur.isVisible()) return false;
+            cur = cur.parent();
+        }
+        return true;
+    }
+
     public void layoutAll(int screenWidth, int screenHeight) {
+        pruneDetachedOverlays();
         Constraints screenConstraints = Constraints.loose(screenWidth, screenHeight);
         for (OverlayLayer layer : OverlayLayer.values()) {
             for (OverlayEntry entry : layers.get(layer)) {

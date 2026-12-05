@@ -79,9 +79,25 @@ public static final ISyncCodec<MyRecord> MY_CODEC = new ISyncCodec<>() {
 };
 ```
 
-### 1.4 动态 Tab 命名空间隔离
+### 1.4 动态 Tab 命名空间隔离与服务端页签作用域（`SyncedTabScope`）
 
-对于运行时动态加载/卸载的 Tab（例如多方块机器的动态仓室 Tab），使用带 `tabId` 的注册与注销 API：
+对于运行时动态加载/卸载的 Tab（例如多方块机器的动态仓室 Tab 或主机／覆盖板切页），推荐使用 `ctx.tabScope(syncKey, initialTabId)` 统一同步活动页并守卫槽位、动作与点击交互：
+
+```java
+// 自动注册双向 SyncValue<String>，服务端与客户端共用同一活动页判定
+var tabs = ctx.tabScope("active_tab", "main", id -> id.equals("main") || id.equals("cover"));
+var coverTab = tabs.forTab("cover");
+
+// 槽位自动叠加 activeWhen(() -> tabs.isActive("cover"))，点击与 Shift-click 同步受控
+coverTab.addNamedSlot("filter_0", new ETSlot(inv, 0), "cover_filter");
+// 动作在服务端自动守卫 tabs.isActive("cover")，非活动页请求直接忽略
+SyncAction<Integer> setMode = coverTab.syncAction("mode", ISyncCodec.INT, this::setMode);
+
+// 客户端绑定 DynamicTabController（双向同步）
+tabs.bind(tabController);
+```
+
+若只需手动管理命名空间，仍可使用底层的 `syncTabValue` / `syncTabAction` / `unregisterTab`：
 
 ```java
 // 注册到 "tab:<tabId>/<key>"
@@ -97,6 +113,21 @@ SyncAction<Void> toggleHatch = syncManager.syncTabAction(
 // Tab 移除时清理该命名空间下的全部同步处理器
 syncManager.unregisterTab("energy_hatch_1");
 ```
+
+### 1.5 真实库存滚动网格（`ScrollableSlotGrid` + `SyncedRowWindow`）
+
+对于大库存仓室／箱桶，使用 `ctx.scrollableSlotGrid(...)` 用同一个同步行索引 `topRow` 同时驱动滚轮、滚动条、客户端槽位坐标重排和服务端槽位 `activeWhen` 校验：
+
+```java
+var grid = ctx.scrollableSlotGrid("inv_scroll", container, 0, 54, "bus_", "bus", 9, 4);
+// 客户端直接放进布局并绑定滚动条或滚动条耳翼
+UI.row(grid.widget(), grid.scrollBar().height(4 * 18));
+```
+
+### 1.6 NeoForge 注册表 Codec 与默认幽灵槽绑定
+
+- **`NeoForgeSyncCodecs`**：提供 `TAG`、`registry(Codec, HolderLookup.Provider [, fallback])`、`itemStack(registries)`、`fluidStack(registries)`、`itemResource(registries)`、`fluidResource(registries)`（可通过 `ctx.registries()` 获取当前维度注册表）。
+- **`ctx.ghostItemSlot(getter, onSet)` / `ctx.ghostFluidSlot(getter, onSet [, customItemExtractor])`**：自动接入玩家鼠标携带物、空栈转换、原生渲染与 Tooltip、标准流体容器取样（`Capabilities.Fluid.ITEM` + 原版 `BucketItem`，并支持优先调用业务自定义流体提取器）以及默认 `ThemeSlot.FLUID_SLOT`（`fluid_slot.png`）底图。
 
 ---
 
@@ -120,11 +151,16 @@ syncManager.unregisterTab("energy_hatch_1");
 
 ```java
 ETSlot slot = new ETSlot(container, 0)
-    .filter(stack -> stack.is(Items.COAL))   // 放置过滤
+    .canPlace(List.of(Items.COAL, Items.CHARCOAL, ItemTags.LOGS)) // 支持 boolean / Predicate / ItemLike / ItemStack / TagKey<Item> / Ingredient / 混合 Collection
+    .canTake(player -> !isLocked())          // 拿取校验（同时作用于点击与 Shift-click），也支持 boolean / (player, stack)
+    .maxSize(1)                              // 覆写单槽堆叠上限（也支持 ToIntFunction<ItemStack>）
+    .onTake((player, taken) -> onCrafted())  // 拿取回调（Shift-click 也会收到本次实际移走的数量）
+    .onChange(stack -> markDirty())          // 内容变更回调（带防重入保护）
     .activeWhen(() -> isMachineUnlocked())   // 逻辑激活条件
     .allowPickAll(false)                     // 排除原版双击收集（如合成输出槽）
     .group("fuel");                          // 所属 Shift-click 组
 ```
+（旧方法 `.filter(Predicate<ItemStack>)` 保留为 `.canPlace(Predicate<ItemStack>)` 的兼容别名。）
 
 - **自动坐标与裁剪同步**：`ETContainerScreen` 每次布局完成后，自动将界面树中所有可见且位于裁剪区内的 `SlotWidget` 坐标同步给对应的 `ETSlot`；隐藏的 Tab 或滚出 `ScrollView` 可视区的槽位会自动执行 `setClientLayoutActive(false)` + `moveOffscreen()`（移至 `-10000, -10000`），彻底杜绝隐藏槽位被误点击。
 - **运行时热重绑**：使用 `etSlot.rebind(otherContainer, newIndex)` / `etSlot.unbind()` 可以在不修改 `Menu.slots` 列表长度的前提下切换底层容器引用。
@@ -142,9 +178,11 @@ syncManager.registerSlotGroup(new SlotGroup("machine_output", 50, false));
 ```
 
 Shift-click 规则：
-1. 从 `sourceGroup` 出发，自动排除 `sourceGroup` 自身以及 `allowShiftTransfer == false` 的组。
-2. 按 `shiftClickPriority` 从高到低遍历目标组。
-3. 仅向 `slot.isActive() && slot.mayPlace(stack)` 的槽位合并/放入（优先叠加已有同类堆叠，再放入空槽）。
+1. 先校验源槽位 `isActive() && hasItem() && mayPickup(player)`，禁止拿取的槽位无法被 Shift 吸走。
+2. 明确方向路由：
+   - **从机器槽（非玩家背包/快捷栏）移出**：仅路由到玩家背包/快捷栏（不向其他机器槽互窜），跨主背包与快捷栏先做全局合并已有同类堆叠，再填空槽。
+   - **从玩家背包/快捷栏移出**：先按 `shiftClickPriority` 从高到低尝试所有 `allowShiftTransfer == true` 的机器组；如有剩余，再在主背包 ↔ 快捷栏之间互转。
+3. 合并与扣除均通过 `setByPlayer(...)` 写回槽位，兼容 `getItem()` 返回防御性拷贝的容器包装器，并向 `sourceSlot.onTake(...)` 传递实际移走的数量。
 
 ---
 

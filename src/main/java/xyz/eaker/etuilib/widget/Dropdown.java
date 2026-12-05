@@ -134,7 +134,7 @@ public class Dropdown<T> extends UIElement {
         container.addChild(popupBody);
 
         this.activePopup = root.openPopover(
-                this::globalRect,
+                this,
                 PopoverPlacement.BOTTOM,
                 1,
                 container,

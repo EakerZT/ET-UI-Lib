@@ -44,9 +44,9 @@ class ThemeAndSeamTest {
 
     @Test
     void builtinThemesBindTexturesInheritAndSupportMultiplicativeTintAndCustomKeys() {
-        assertEquals(33, UITheme.VANILLA.textures().size());
-        assertEquals(33, UITheme.DARK.textures().size());
-        assertEquals(33, UITheme.ENDLESS_TECH.textures().size());
+        assertEquals(34, UITheme.VANILLA.textures().size());
+        assertEquals(34, UITheme.DARK.textures().size());
+        assertEquals(34, UITheme.ENDLESS_TECH.textures().size());
 
         // Directional active tabs/ears derive from 16x16 PANEL; directional inactive tabs derive from 16x16 TAB_INACTIVE_PANEL
         assertEquals("etuilib:textures/gui/theme/panel.png", UITheme.VANILLA.texture(ThemeSlot.TAB_ACTIVE).resourceId());

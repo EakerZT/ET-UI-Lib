@@ -295,7 +295,7 @@ public abstract class ETMenu extends AbstractContainerMenu {
             return ItemStack.EMPTY;
         }
         Slot sourceSlot = slots.get(index);
-        if (!sourceSlot.isActive() || !sourceSlot.hasItem()) {
+        if (!sourceSlot.isActive() || !sourceSlot.hasItem() || !sourceSlot.mayPickup(player)) {
             return ItemStack.EMPTY;
         }
 
@@ -304,39 +304,79 @@ public abstract class ETMenu extends AbstractContainerMenu {
             return ItemStack.EMPTY;
         }
 
-        ItemStack stack = sourceSlot.getItem();
+        ItemStack stack = sourceSlot.getItem().copy();
         ItemStack originalCopy = stack.copy();
         boolean moved = false;
 
-        for (SlotGroup targetGroup : syncManager.targetSlotGroupsFor(sourceGroup)) {
-            List<Integer> targetIndices = groupSlotIndices.get(targetGroup.name());
-            if (targetIndices == null || targetIndices.isEmpty()) continue;
-            if (moveIntoActiveSlots(stack, targetIndices)) {
+        boolean fromPlayer = isPlayerGroup(sourceGroup);
+        List<SlotGroup> candidates = syncManager.targetSlotGroupsFor(sourceGroup);
+
+        if (!fromPlayer) {
+            // Machine slot -> player inventory / hotbar only (never bounce across other machine groups).
+            // Collect all player target slots first so Pass 1 merges into existing stacks across both
+            // inventory and hotbar before Pass 2 fills empty slots.
+            List<Integer> playerTargets = new ArrayList<>();
+            for (SlotGroup targetGroup : candidates) {
+                if (!isPlayerGroup(targetGroup.name())) continue;
+                List<Integer> indices = groupSlotIndices.get(targetGroup.name());
+                if (indices != null) {
+                    playerTargets.addAll(indices);
+                }
+            }
+            if (!playerTargets.isEmpty() && moveIntoActiveSlots(stack, playerTargets)) {
                 moved = true;
             }
-            if (stack.isEmpty()) {
-                break;
+        } else {
+            // Player inventory / hotbar -> machine groups first (by descending priority),
+            // then fall back to the other player group (inventory <-> hotbar).
+            for (SlotGroup targetGroup : candidates) {
+                if (isPlayerGroup(targetGroup.name())) continue;
+                List<Integer> targetIndices = groupSlotIndices.get(targetGroup.name());
+                if (targetIndices == null || targetIndices.isEmpty()) continue;
+                if (moveIntoActiveSlots(stack, targetIndices)) {
+                    moved = true;
+                }
+                if (stack.isEmpty()) {
+                    break;
+                }
+            }
+            if (!stack.isEmpty()) {
+                for (SlotGroup targetGroup : candidates) {
+                    if (!isPlayerGroup(targetGroup.name())) continue;
+                    List<Integer> targetIndices = groupSlotIndices.get(targetGroup.name());
+                    if (targetIndices == null || targetIndices.isEmpty()) continue;
+                    if (moveIntoActiveSlots(stack, targetIndices)) {
+                        moved = true;
+                    }
+                    if (stack.isEmpty()) {
+                        break;
+                    }
+                }
             }
         }
 
-        if (!moved) {
+        if (!moved || stack.getCount() == originalCopy.getCount()) {
             return ItemStack.EMPTY;
         }
 
         if (stack.isEmpty()) {
             sourceSlot.setByPlayer(ItemStack.EMPTY);
         } else {
-            sourceSlot.setChanged();
+            sourceSlot.setByPlayer(stack);
         }
-        if (stack.getCount() == originalCopy.getCount()) {
-            return ItemStack.EMPTY;
-        }
-        sourceSlot.onTake(player, stack);
+        int movedCount = originalCopy.getCount() - stack.getCount();
+        sourceSlot.onTake(player, originalCopy.copyWithCount(movedCount));
         return originalCopy;
+    }
+
+    private static boolean isPlayerGroup(String groupName) {
+        return GROUP_PLAYER_INVENTORY.equals(groupName) || GROUP_PLAYER_HOTBAR.equals(groupName);
     }
 
     /**
      * Active-slot-aware item transfer (skips slots hidden on inactive dynamic tabs).
+     * Writes updated stacks back through {@link Slot#setByPlayer(ItemStack)} so containers
+     * returning defensive copies from {@link Slot#getItem()} stay consistent.
      */
     private boolean moveIntoActiveSlots(ItemStack stack, List<Integer> targetIndices) {
         boolean movedAny = false;
@@ -353,9 +393,10 @@ public abstract class ETMenu extends AbstractContainerMenu {
                     int space = maxLimit - existing.getCount();
                     if (space > 0) {
                         int transfer = Math.min(space, stack.getCount());
-                        existing.grow(transfer);
+                        ItemStack merged = existing.copy();
+                        merged.grow(transfer);
+                        target.setByPlayer(merged);
                         stack.shrink(transfer);
-                        target.setChanged();
                         movedAny = true;
                     }
                 }
@@ -373,7 +414,6 @@ public abstract class ETMenu extends AbstractContainerMenu {
                     int transfer = Math.min(maxLimit, stack.getCount());
                     if (transfer > 0) {
                         target.setByPlayer(stack.split(transfer));
-                        target.setChanged();
                         movedAny = true;
                     }
                 }

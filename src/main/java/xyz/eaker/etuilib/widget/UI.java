@@ -11,7 +11,13 @@ import xyz.eaker.etuilib.layout.Spacer;
 import xyz.eaker.etuilib.layout.Stack;
 import xyz.eaker.etuilib.render.IDrawable;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.IntFunction;
 import java.util.function.Supplier;
 
 /**
@@ -33,7 +39,20 @@ public final class UI {
         return r;
     }
 
+    public static Row row(Collection<? extends UIElement> children) {
+        Row r = new Row();
+        r.addChildren(children);
+        return r;
+    }
+
     public static Row row(Consumer<Row> config, UIElement... children) {
+        Row r = new Row();
+        config.accept(r);
+        r.addChildren(children);
+        return r;
+    }
+
+    public static Row row(Consumer<Row> config, Collection<? extends UIElement> children) {
         Row r = new Row();
         config.accept(r);
         r.addChildren(children);
@@ -46,7 +65,20 @@ public final class UI {
         return c;
     }
 
+    public static Column column(Collection<? extends UIElement> children) {
+        Column c = new Column();
+        c.addChildren(children);
+        return c;
+    }
+
     public static Column column(Consumer<Column> config, UIElement... children) {
+        Column c = new Column();
+        config.accept(c);
+        c.addChildren(children);
+        return c;
+    }
+
+    public static Column column(Consumer<Column> config, Collection<? extends UIElement> children) {
         Column c = new Column();
         config.accept(c);
         c.addChildren(children);
@@ -60,13 +92,33 @@ public final class UI {
         return g;
     }
 
+    public static Grid grid(Consumer<Grid> config, Collection<? extends UIElement> children) {
+        Grid g = new Grid();
+        config.accept(g);
+        g.addChildren(children);
+        return g;
+    }
+
     public static Stack stack(UIElement... children) {
         Stack s = new Stack();
         s.addChildren(children);
         return s;
     }
 
+    public static Stack stack(Collection<? extends UIElement> children) {
+        Stack s = new Stack();
+        s.addChildren(children);
+        return s;
+    }
+
     public static Stack stack(Consumer<Stack> config, UIElement... children) {
+        Stack s = new Stack();
+        config.accept(s);
+        s.addChildren(children);
+        return s;
+    }
+
+    public static Stack stack(Consumer<Stack> config, Collection<? extends UIElement> children) {
         Stack s = new Stack();
         config.accept(s);
         s.addChildren(children);
@@ -88,6 +140,66 @@ public final class UI {
         config.accept(sv);
         sv.addChildren(children);
         return sv;
+    }
+
+    public static ScrollView scrollView(Consumer<ScrollView> config, Collection<? extends UIElement> children) {
+        ScrollView sv = new ScrollView();
+        config.accept(sv);
+        sv.addChildren(children);
+        return sv;
+    }
+
+    /**
+     * Declaratively builds {@code count} sibling elements indexed {@code 0 .. count - 1} for direct
+     * passing into {@link #row}, {@link #column}, {@link #grid}, {@link #stack}, or {@link #scrollView}.
+     * {@code null} results are skipped.
+     */
+    public static UIElement[] repeat(int count, IntFunction<? extends UIElement> factory) {
+        if (count <= 0 || factory == null) {
+            return new UIElement[0];
+        }
+        List<UIElement> out = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            UIElement child = factory.apply(i);
+            if (child != null) {
+                out.add(child);
+            }
+        }
+        return out.toArray(new UIElement[0]);
+    }
+
+    /**
+     * Declaratively maps each item in {@code items} to a sibling element. {@code null} results are skipped.
+     */
+    public static <T> UIElement[] forEach(Iterable<T> items, Function<T, ? extends UIElement> factory) {
+        if (items == null || factory == null) {
+            return new UIElement[0];
+        }
+        List<UIElement> out = new ArrayList<>();
+        for (T item : items) {
+            UIElement child = factory.apply(item);
+            if (child != null) {
+                out.add(child);
+            }
+        }
+        return out.toArray(new UIElement[0]);
+    }
+
+    /**
+     * Declaratively maps each indexed item in {@code items} to a sibling element. {@code null} results are skipped.
+     */
+    public static <T> UIElement[] forEach(List<T> items, BiFunction<Integer, T, ? extends UIElement> factory) {
+        if (items == null || factory == null) {
+            return new UIElement[0];
+        }
+        List<UIElement> out = new ArrayList<>(items.size());
+        for (int i = 0; i < items.size(); i++) {
+            UIElement child = factory.apply(i, items.get(i));
+            if (child != null) {
+                out.add(child);
+            }
+        }
+        return out.toArray(new UIElement[0]);
     }
 
     public static Spacer spacer() {
@@ -166,6 +278,22 @@ public final class UI {
         return new TextField(state);
     }
 
+    public static NumberField intField(xyz.eaker.etuilib.sync.SyncValue<Integer> syncValue) {
+        return NumberField.ofInt(syncValue);
+    }
+
+    public static NumberField intField(java.util.function.IntSupplier getter, java.util.function.IntConsumer committer) {
+        return NumberField.ofInt(getter, committer);
+    }
+
+    public static NumberField longField(xyz.eaker.etuilib.sync.SyncValue<Long> syncValue) {
+        return NumberField.ofLong(syncValue);
+    }
+
+    public static NumberField longField(java.util.function.LongSupplier getter, java.util.function.LongConsumer committer) {
+        return NumberField.ofLong(getter, committer);
+    }
+
     public static ScrollBar scrollBar(State<Float> progress) {
         return new ScrollBar(progress);
     }
@@ -176,6 +304,10 @@ public final class UI {
 
     public static ScrollBar scrollBar(VirtualScrollList<?> virtualList) {
         return ScrollBar.boundTo(virtualList);
+    }
+
+    public static ScrollBar scrollBar(ScrollableSlotGrid slotGrid) {
+        return ScrollBar.boundTo(slotGrid);
     }
 
     public static SolidProgressBar solidProgressBar(State<Float> progress) {
@@ -365,6 +497,10 @@ public final class UI {
         return wrapScrollEar(scrollBar(virtualList), height, false);
     }
 
+    public static UIElement scrollBarEar(ScrollableSlotGrid slotGrid, int height) {
+        return wrapScrollEar(scrollBar(slotGrid), height, false);
+    }
+
     /**
      * Protruding left scroll-ear panel (open right seam, for {@link WindowFrame#addLeftEar}).
      */
@@ -378,6 +514,10 @@ public final class UI {
 
     public static UIElement leftScrollBarEar(VirtualScrollList<?> virtualList, int height) {
         return wrapScrollEar(scrollBar(virtualList), height, true);
+    }
+
+    public static UIElement leftScrollBarEar(ScrollableSlotGrid slotGrid, int height) {
+        return wrapScrollEar(scrollBar(slotGrid), height, true);
     }
 
     /**

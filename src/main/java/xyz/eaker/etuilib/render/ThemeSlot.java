@@ -36,6 +36,7 @@ public final class ThemeSlot {
 
     // Core widgets
     public static final String SLOT = "slot";
+    public static final String FLUID_SLOT = "fluid_slot";
     public static final String SLOT_HIGHLIGHT_BACK = "slot_highlight_back";
     public static final String SLOT_HIGHLIGHT_FRONT = "slot_highlight_front";
     // Text buttons (vanilla 200x20, 3 states)

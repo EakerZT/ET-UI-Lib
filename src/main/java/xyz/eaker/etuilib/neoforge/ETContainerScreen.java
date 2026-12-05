@@ -71,12 +71,28 @@ public abstract class ETContainerScreen<T extends ETMenu> extends AbstractContai
         syncSlotsFromLayout();
     }
 
+    /**
+     * Returns the current main panel rectangle (derived from the root {@link WindowFrame} when
+     * present, or the vanilla {@code leftPos/topPos/imageWidth/imageHeight} bounds otherwise).
+     */
+    public Rect mainPanelRect() {
+        if (uiRoot != null && uiRoot.baseContent() instanceof WindowFrame frame) {
+            Rect panel = frame.mainPanelRect();
+            if (panel.width() > 0 && panel.height() > 0) {
+                return panel;
+            }
+        }
+        return new Rect(this.leftPos, this.topPos, this.imageWidth, this.imageHeight);
+    }
+
     protected void syncWindowFrameOrigin() {
         if (uiRoot != null && uiRoot.baseContent() instanceof WindowFrame frame) {
             Rect panel = frame.mainPanelRect();
             if (panel.width() > 0 && panel.height() > 0) {
                 this.leftPos = panel.x();
                 this.topPos = panel.y();
+                this.imageWidth = panel.width();
+                this.imageHeight = panel.height();
             }
         }
     }

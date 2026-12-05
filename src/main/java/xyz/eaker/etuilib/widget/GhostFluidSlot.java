@@ -29,6 +29,7 @@ public class GhostFluidSlot<F> extends AbstractSlotWidget implements IGhostDropT
     public GhostFluidSlot(Supplier<F> fluidSupplier, Consumer<F> onSetFluid) {
         this.fluidSupplier = fluidSupplier;
         this.onSetFluid = onSetFluid;
+        backgroundThemeSlot(xyz.eaker.etuilib.render.ThemeSlot.FLUID_SLOT);
     }
 
     public GhostFluidSlot<F> carriedStackSupplier(Supplier<Object> carriedStackSupplier) {
@@ -116,7 +117,7 @@ public class GhostFluidSlot<F> extends AbstractSlotWidget implements IGhostDropT
             if (d != null) {
                 d.draw(canvas, inner);
             }
-        } else {
+        } else if (!canvas.drawFluid(fluid, inner.x(), inner.y(), inner.width(), inner.height())) {
             canvas.fillRect(inner.x(), inner.y(), inner.width(), inner.height(), 0xFF3A8FE8);
         }
     }

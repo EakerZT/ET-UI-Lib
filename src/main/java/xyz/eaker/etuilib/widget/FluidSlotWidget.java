@@ -29,6 +29,7 @@ public class FluidSlotWidget<F> extends AbstractSlotWidget {
         this.fluidSupplier = fluidSupplier;
         this.amountSupplier = amountSupplier;
         this.capacitySupplier = capacitySupplier;
+        backgroundThemeSlot(xyz.eaker.etuilib.render.ThemeSlot.FLUID_SLOT);
     }
 
     public FluidSlotWidget<F> fluidRenderer(Function<F, IDrawable> renderer) {

@@ -411,7 +411,39 @@ public class UIRoot {
     // --- Popover / Overlay convenience helpers ---
 
     public OverlayEntry openPopover(UIElement anchor, PopoverPlacement placement, UIElement content) {
-        return openPopover(anchor::globalRect, placement, 2, content, true, null);
+        return openPopover(anchor, placement, 2, content, true, null);
+    }
+
+    public OverlayEntry openPopover(
+            UIElement anchor,
+            PopoverPlacement placement,
+            int offset,
+            UIElement content,
+            Runnable onDismiss
+    ) {
+        return openPopover(anchor, placement, offset, content, true, onDismiss);
+    }
+
+    public OverlayEntry openPopover(
+            UIElement anchor,
+            PopoverPlacement placement,
+            int offset,
+            UIElement content,
+            boolean dimBackground,
+            Runnable onDismiss
+    ) {
+        return overlays.push(new OverlayEntry(
+                OverlayLayer.POPOVER,
+                content,
+                anchor,
+                anchor != null ? anchor::globalRect : null,
+                placement,
+                offset,
+                true,
+                false,
+                dimBackground,
+                onDismiss
+        ));
     }
 
     public OverlayEntry openPopover(

@@ -66,6 +66,43 @@ public class ScrollBar extends UIElement {
     }
 
     /**
+     * Creates a ScrollBar bidirectionally synchronized with a {@link ScrollableSlotGrid}.
+     */
+    public static ScrollBar boundTo(ScrollableSlotGrid grid) {
+        State<Float> progress = State.of(grid.scrollProgress());
+        AtomicBoolean syncing = new AtomicBoolean(false);
+        ScrollBar bar = new ScrollBar(progress);
+        bar.enabledWhen(grid::canScroll);
+
+        bar.bindLifecycle(() -> {
+            Runnable unsubProgress = progress.subscribe(p -> {
+                if (syncing.compareAndSet(false, true)) {
+                    try {
+                        grid.setScrollProgress(p != null ? p : 0f);
+                    } finally {
+                        syncing.set(false);
+                    }
+                }
+            });
+            Runnable unsubRow = grid.window().topRowState().subscribe(row -> {
+                if (syncing.compareAndSet(false, true)) {
+                    try {
+                        progress.set(grid.scrollProgress());
+                    } finally {
+                        syncing.set(false);
+                    }
+                }
+            });
+            return () -> {
+                unsubProgress.run();
+                unsubRow.run();
+            };
+        });
+
+        return bar;
+    }
+
+    /**
      * Creates a ScrollBar bidirectionally synchronized with a {@link VirtualScrollList}.
      */
     public static ScrollBar boundTo(VirtualScrollList<?> list) {

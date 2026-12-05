@@ -104,7 +104,7 @@ public class ChoicePopover<T> extends Grid {
     }
 
     public OverlayEntry openAnchored(UIRoot root, UIElement anchor, PopoverPlacement placement, Runnable onDismiss) {
-        this.activeEntry = root.openPopover(anchor::globalRect, placement, 2, this, () -> {
+        this.activeEntry = root.openPopover(anchor, placement, 2, this, () -> {
             this.activeEntry = null;
             if (onDismiss != null) {
                 onDismiss.run();

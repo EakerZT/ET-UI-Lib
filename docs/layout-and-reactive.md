@@ -70,6 +70,23 @@
 | **`ScrollView`** | `UI.scrollView(cfg, children...)` | `.scrollStep(int px)`<br>`.scrollOffsetState()`<br>`.canScroll()` / `.maxScroll()`<br>`.scrollProgress()` / `.setScrollProgress(f)` | 垂直滚动容器（自动开启裁剪）；可配合 `UI.scrollBar(sv)` 或 `UI.scrollBarEar(sv, h)` 双向绑定 |
 | **`Spacer`** | `UI.spacer()`<br>`UI.spacer(weight)` | 继承 `UIElement`（默认 `hitTestable(false)`） | 空白占位符，默认 `weight = 1f` 用于将后续元素推至边缘 |
 
+### 声明式重复子节点（`UI.repeat` / `UI.forEach` 与 `addRepeat` / `addEach`）
+
+`UI.row` / `column` / `grid` / `stack` / `scrollView` 均同时支持 `UIElement...` 与 `Collection<? extends UIElement>`。批量构建固定或集合驱动的子节点时，无需手写 `ArrayList` 循环：
+
+```java
+// 整排/整网格直接传 UI.repeat / UI.forEach（返回 UIElement[]，自动跳过 null）
+UI.row(r -> r.gap(0), UI.repeat(UPGRADE_SLOTS, i -> upgradeSlot(ctx, i)));
+UI.grid(g -> g.columns(3).cellSize(18, 18), UI.forEach(items, (i, item) -> makeSlot(i, item)));
+
+// 与其他子节点混排时使用 UIElement 链式 addRepeat / addEach
+UI.row(r -> r.gap(4).alignCross(Align.CENTER)
+    .addChild(UI.label("升级:"))
+    .addRepeat(UPGRADE_SLOTS, i -> upgradeSlot(ctx, i))
+    .addChild(UI.iconButton(...))
+);
+```
+
 ### `AbsoluteLayout` 钉选示例
 ```java
 UI.absolute(abs -> {

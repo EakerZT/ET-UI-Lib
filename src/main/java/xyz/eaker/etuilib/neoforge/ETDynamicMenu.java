@@ -6,6 +6,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import xyz.eaker.etuilib.core.UIElement;
@@ -27,6 +28,8 @@ public final class ETDynamicMenu extends ETMenu {
 
     private final ETUIFactory<Object> factory;
     private final Object data;
+    private final Level initialLevel;
+    private final IETUIBaseHolder<?> initialHolder;
     private final UIElement builtUI;
     private final UITheme theme;
 
@@ -35,9 +38,11 @@ public final class ETDynamicMenu extends ETMenu {
         super(ETUIMod.DYNAMIC_MENU.get(), containerId, playerInventory.player);
         this.factory = (ETUIFactory<Object>) Objects.requireNonNull(factory, "factory");
         this.data = Objects.requireNonNull(data, "data");
+        this.initialLevel = player.level();
 
-        boolean isClient = player.level().isClientSide();
+        boolean isClient = initialLevel.isClientSide();
         IETUIBaseHolder<D> holder = factory.resolveHolder(data);
+        this.initialHolder = holder;
         if (holder == null) {
             LOGGER.warn("ETUIFactory {} could not resolve holder on {} for data {}",
                     factory.id(), isClient ? "client" : "server", data);
@@ -146,6 +151,17 @@ public final class ETDynamicMenu extends ETMenu {
 
     @Override
     public boolean stillValid(Player player) {
+        if (initialHolder == null) {
+            return false;
+        }
+        if (factory.requireSameHolderInstance()) {
+            if (player.level() != initialLevel) {
+                return false;
+            }
+            if (factory.resolveHolder(data) != initialHolder) {
+                return false;
+            }
+        }
         return factory.canInteractWith(player, data);
     }
 }

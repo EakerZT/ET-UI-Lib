@@ -98,10 +98,14 @@ public class GhostItemSlot<I> extends AbstractSlotWidget implements IGhostDropTa
     @Override
     protected void onRenderContent(IUICanvas canvas, Rect inner) {
         I sample = sampleSupplier != null ? sampleSupplier.get() : null;
-        if (sample == null || itemRenderer == null) return;
-        IDrawable d = itemRenderer.apply(sample);
-        if (d != null) {
-            d.draw(canvas, inner);
+        if (sample == null) return;
+        if (itemRenderer != null) {
+            IDrawable d = itemRenderer.apply(sample);
+            if (d != null) {
+                d.draw(canvas, inner);
+            }
+        } else {
+            canvas.drawItem(sample, inner.x(), inner.y(), null);
         }
     }
 

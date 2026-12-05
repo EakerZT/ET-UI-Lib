@@ -54,6 +54,17 @@ public abstract class ETUIFactory<D> {
     }
 
     /**
+     * When {@code true} (the default), {@link ETDynamicMenu#stillValid(Player)} verifies that
+     * {@code player} remains in the same {@link net.minecraft.world.level.Level} and that
+     * {@link #resolveHolder(Object)} still resolves to the exact same holder instance captured
+     * when the menu opened. Override to {@code false} only for factories that construct fresh
+     * stateless holder wrappers on each call.
+     */
+    public boolean requireSameHolderInstance() {
+        return true;
+    }
+
+    /**
      * Returns the container title sent to the client.
      */
     public Component title(D data) {

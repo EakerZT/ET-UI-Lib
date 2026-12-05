@@ -410,6 +410,7 @@ public class UIElement {
     // --- Tree management ---
 
     public UIElement addChild(UIElement child) {
+        if (child == null) return this;
         if (child.parent != null) {
             child.parent.removeChild(child);
         }
@@ -421,8 +422,56 @@ public class UIElement {
     }
 
     public UIElement addChildren(UIElement... elements) {
+        if (elements == null) return this;
         for (UIElement e : elements) {
             if (e != null) addChild(e);
+        }
+        return this;
+    }
+
+    public UIElement addChildren(java.util.Collection<? extends UIElement> elements) {
+        if (elements == null) return this;
+        for (UIElement e : elements) {
+            if (e != null) addChild(e);
+        }
+        return this;
+    }
+
+    /**
+     * Declaratively appends {@code count} generated child elements indexed {@code 0 .. count - 1}.
+     * {@code null} results from {@code factory} are skipped.
+     */
+    public UIElement addRepeat(int count, java.util.function.IntFunction<? extends UIElement> factory) {
+        if (count <= 0 || factory == null) return this;
+        for (int i = 0; i < count; i++) {
+            UIElement child = factory.apply(i);
+            if (child != null) addChild(child);
+        }
+        return this;
+    }
+
+    /**
+     * Declaratively appends one generated child per item in {@code items}.
+     * {@code null} results from {@code factory} are skipped.
+     */
+    public <T> UIElement addEach(Iterable<T> items, java.util.function.Function<T, ? extends UIElement> factory) {
+        if (items == null || factory == null) return this;
+        for (T item : items) {
+            UIElement child = factory.apply(item);
+            if (child != null) addChild(child);
+        }
+        return this;
+    }
+
+    /**
+     * Declaratively appends one generated child per indexed item in {@code items}.
+     * {@code null} results from {@code factory} are skipped.
+     */
+    public <T> UIElement addEach(java.util.List<T> items, java.util.function.BiFunction<Integer, T, ? extends UIElement> factory) {
+        if (items == null || factory == null) return this;
+        for (int i = 0; i < items.size(); i++) {
+            UIElement child = factory.apply(i, items.get(i));
+            if (child != null) addChild(child);
         }
         return this;
     }

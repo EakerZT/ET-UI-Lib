@@ -1,22 +1,36 @@
 package xyz.eaker.etuilib.neoforge;
 
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.level.ItemLike;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.List;
+import java.util.function.BiConsumer;
+import java.util.function.BiPredicate;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.function.ToIntFunction;
 
 /**
  * Dynamic container Slot supporting:
  * <ul>
  *   <li>Layout-driven dynamic positioning ({@link #setPosition(int, int)}) via Access Transformer</li>
- *   <li>Conditional & layout-aware activation ({@link #activeWhen}, {@link #setEnabled}, {@link #setClientLayoutActive})</li>
+ *   <li>Conditional &amp; layout-aware activation ({@link #activeWhen}, {@link #setEnabled}, {@link #setClientLayoutActive})</li>
  *   <li>Runtime target container/slot rebinding ({@link #rebind(Container, int)} / {@link #unbind()})
  *       without mutating vanilla {@code AbstractContainerMenu.slots} indices</li>
- *   <li>Declarative item placement filtering and Shift-click group metadata</li>
+ *   <li>Declarative placement/pickup validation ({@link #canPlace}, {@link #canTake}),
+ *       per-slot stack size override ({@link #maxSize}), and {@link #onTake} / {@link #onChange} callbacks</li>
  * </ul>
  */
 public class ETSlot extends Slot {
@@ -32,6 +46,12 @@ public class ETSlot extends Slot {
     private boolean allowPickAll = true;
     private BooleanSupplier activeCondition;
     private Predicate<ItemStack> placeFilter;
+    private BiPredicate<Player, ItemStack> pickupFilter;
+    private Integer fixedMaxSize;
+    private ToIntFunction<ItemStack> dynamicMaxSize;
+    private BiConsumer<Player, ItemStack> onTakeListener;
+    private Consumer<ItemStack> onChangeListener;
+    private boolean firingChange = false;
     private String groupName;
     private String slotKey;
 
@@ -117,8 +137,212 @@ public class ETSlot extends Slot {
         return this;
     }
 
-    public ETSlot filter(Predicate<ItemStack> placeFilter) {
+    /**
+     * Composes an additional activation condition with any existing {@link #activeWhen(BooleanSupplier)}
+     * using logical AND (used by tab scopes and scrollable slot grids without clobbering user conditions).
+     */
+    public ETSlot andActiveWhen(BooleanSupplier extraCondition) {
+        if (extraCondition == null) {
+            return this;
+        }
+        BooleanSupplier prev = this.activeCondition;
+        this.activeCondition = prev == null
+                ? extraCondition
+                : () -> prev.getAsBoolean() && extraCondition.getAsBoolean();
+        return this;
+    }
+
+    // --- Placement validation ---
+
+    /**
+     * Enables or disables placing any item into this slot (e.g. {@code canPlace(false)} for output slots).
+     */
+    public ETSlot canPlace(boolean allowed) {
+        this.placeFilter = allowed ? null : stack -> false;
+        return this;
+    }
+
+    /**
+     * Restricts item placement using a custom predicate.
+     */
+    public ETSlot canPlace(Predicate<ItemStack> placeFilter) {
         this.placeFilter = placeFilter;
+        return this;
+    }
+
+    /**
+     * Restricts item placement to items matching any of the given {@link ItemLike}s.
+     */
+    public ETSlot canPlace(ItemLike... items) {
+        return canPlace(items != null ? Arrays.asList(items) : List.of());
+    }
+
+    /**
+     * Restricts item placement to stacks matching any of the given {@link ItemStack}s (item + components).
+     */
+    public ETSlot canPlace(ItemStack... stacks) {
+        return canPlace(stacks != null ? Arrays.asList(stacks) : List.of());
+    }
+
+    /**
+     * Restricts item placement to items belonging to {@code tag}.
+     */
+    public ETSlot canPlace(TagKey<Item> tag) {
+        return canPlace(tag != null ? List.of(tag) : List.of());
+    }
+
+    /**
+     * Restricts item placement to items matching {@code ingredient}.
+     */
+    public ETSlot canPlace(Ingredient ingredient) {
+        return canPlace(ingredient != null ? List.of(ingredient) : List.of());
+    }
+
+    /**
+     * Restricts item placement to a heterogeneous whitelist of entries.
+     * Each element may be an {@link ItemLike}, {@link ItemStack} (matched by item + components),
+     * {@link TagKey}{@code <Item>}, {@link Ingredient}, or {@link Predicate}{@code <ItemStack>}.
+     * An empty collection rejects all items.
+     */
+    public ETSlot canPlace(Collection<?> allowed) {
+        if (allowed == null || allowed.isEmpty()) {
+            this.placeFilter = stack -> false;
+            return this;
+        }
+        List<Predicate<ItemStack>> matchers = new ArrayList<>(allowed.size());
+        for (Object entry : allowed) {
+            Predicate<ItemStack> matcher = toPlaceMatcher(entry);
+            if (matcher != null) {
+                matchers.add(matcher);
+            }
+        }
+        if (matchers.isEmpty()) {
+            this.placeFilter = stack -> false;
+        } else {
+            List<Predicate<ItemStack>> snapshot = List.copyOf(matchers);
+            this.placeFilter = stack -> {
+                if (stack == null || stack.isEmpty()) return false;
+                for (Predicate<ItemStack> matcher : snapshot) {
+                    if (matcher.test(stack)) return true;
+                }
+                return false;
+            };
+        }
+        return this;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Predicate<ItemStack> toPlaceMatcher(Object entry) {
+        if (entry == null) {
+            return null;
+        }
+        if (entry instanceof ItemLike itemLike) {
+            Item item = itemLike.asItem();
+            return stack -> stack.is(item);
+        }
+        if (entry instanceof ItemStack ref) {
+            if (ref.isEmpty()) return null;
+            ItemStack copy = ref.copy();
+            return stack -> ItemStack.isSameItemSameComponents(stack, copy);
+        }
+        if (entry instanceof TagKey<?> tagKey) {
+            if (tagKey.isFor(Registries.ITEM)) {
+                TagKey<Item> itemTag = (TagKey<Item>) tagKey;
+                return stack -> stack.is(itemTag);
+            }
+            return null;
+        }
+        if (entry instanceof Ingredient ingredient) {
+            return ingredient::test;
+        }
+        if (entry instanceof Predicate<?> predicate) {
+            Predicate<ItemStack> itemPredicate = (Predicate<ItemStack>) predicate;
+            return itemPredicate;
+        }
+        throw new IllegalArgumentException(
+                "Unsupported canPlace entry type: " + entry.getClass().getName()
+                        + " (expected ItemLike, ItemStack, TagKey<Item>, Ingredient, or Predicate<ItemStack>)");
+    }
+
+    /**
+     * Alias for {@link #canPlace(Predicate)} retained for backward compatibility.
+     */
+    public ETSlot filter(Predicate<ItemStack> placeFilter) {
+        return canPlace(placeFilter);
+    }
+
+    // --- Pickup validation ---
+
+    /**
+     * Enables or disables taking items from this slot (applies to both direct clicks and Shift-click).
+     */
+    public ETSlot canTake(boolean allowed) {
+        this.pickupFilter = allowed ? null : (player, stack) -> false;
+        return this;
+    }
+
+    /**
+     * Restricts taking items from this slot using a player predicate (applies to clicks and Shift-click).
+     */
+    public ETSlot canTake(Predicate<Player> predicate) {
+        this.pickupFilter = predicate != null ? (player, stack) -> predicate.test(player) : null;
+        return this;
+    }
+
+    /**
+     * Restricts taking items from this slot using a {@code (player, currentStack)} predicate.
+     */
+    public ETSlot canTake(BiPredicate<Player, ItemStack> predicate) {
+        this.pickupFilter = predicate;
+        return this;
+    }
+
+    // --- Stack size limit override ---
+
+    /**
+     * Overrides the maximum stack size accepted by this slot (e.g. {@code maxSize(1)} for mold/upgrade slots).
+     */
+    public ETSlot maxSize(int maxSize) {
+        if (maxSize < 0) {
+            throw new IllegalArgumentException("maxSize must be >= 0");
+        }
+        this.fixedMaxSize = maxSize;
+        this.dynamicMaxSize = null;
+        return this;
+    }
+
+    /**
+     * Dynamically computes the maximum stack size accepted by this slot for a given {@link ItemStack}.
+     */
+    public ETSlot maxSize(ToIntFunction<ItemStack> maxSizeSupplier) {
+        this.dynamicMaxSize = maxSizeSupplier;
+        this.fixedMaxSize = null;
+        return this;
+    }
+
+    // --- Slot lifecycle callbacks ---
+
+    /**
+     * Registers a callback invoked when a player takes an item from this slot (via click or Shift-click).
+     */
+    public ETSlot onTake(BiConsumer<Player, ItemStack> listener) {
+        this.onTakeListener = listener;
+        return this;
+    }
+
+    /**
+     * Registers a callback invoked when this slot's contents change ({@link #setChanged()}).
+     */
+    public ETSlot onChange(Runnable listener) {
+        this.onChangeListener = listener != null ? ignored -> listener.run() : null;
+        return this;
+    }
+
+    /**
+     * Registers a callback receiving the current {@link ItemStack} when this slot's contents change.
+     */
+    public ETSlot onChange(Consumer<ItemStack> listener) {
+        this.onChangeListener = listener;
         return this;
     }
 
@@ -174,7 +398,18 @@ public class ETSlot extends Slot {
 
     @Override
     public boolean mayPickup(Player player) {
-        return isBound() && isActive() && super.mayPickup(player);
+        if (!isBound() || !isActive() || !super.mayPickup(player)) {
+            return false;
+        }
+        return pickupFilter == null || pickupFilter.test(player, getItem());
+    }
+
+    @Override
+    public void onTake(Player player, ItemStack stack) {
+        super.onTake(player, stack);
+        if (onTakeListener != null) {
+            onTakeListener.accept(player, stack);
+        }
     }
 
     @Override
@@ -203,16 +438,41 @@ public class ETSlot extends Slot {
         if (targetContainer != null) {
             targetContainer.setChanged();
         }
+        if (onChangeListener != null && !firingChange) {
+            firingChange = true;
+            try {
+                onChangeListener.accept(getItem());
+            } finally {
+                firingChange = false;
+            }
+        }
     }
 
     @Override
     public int getMaxStackSize() {
-        return isBound() ? targetContainer.getMaxStackSize() : 0;
+        if (!isBound()) {
+            return 0;
+        }
+        if (fixedMaxSize != null) {
+            return fixedMaxSize;
+        }
+        return targetContainer.getMaxStackSize();
     }
 
     @Override
     public int getMaxStackSize(ItemStack stack) {
-        return isBound() ? Math.min(getMaxStackSize(), stack.getMaxStackSize()) : 0;
+        if (!isBound()) {
+            return 0;
+        }
+        int slotLimit;
+        if (dynamicMaxSize != null) {
+            slotLimit = Math.max(0, dynamicMaxSize.applyAsInt(stack));
+        } else if (fixedMaxSize != null) {
+            slotLimit = fixedMaxSize;
+        } else {
+            slotLimit = targetContainer.getMaxStackSize();
+        }
+        return Math.min(slotLimit, stack.getMaxStackSize());
     }
 
     @Override
@@ -220,7 +480,11 @@ public class ETSlot extends Slot {
         if (!isBound()) {
             return ItemStack.EMPTY;
         }
-        return targetContainer.removeItem(targetSlotIndex, amount);
+        ItemStack removed = targetContainer.removeItem(targetSlotIndex, amount);
+        if (!removed.isEmpty()) {
+            setChanged();
+        }
+        return removed;
     }
 
     @Override

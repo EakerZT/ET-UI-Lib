@@ -141,7 +141,7 @@ public class ColorPicker extends UIElement {
         popup.addChildren(topRow, bottomRow);
 
         this.activePopup = root.openPopover(
-                this::globalRect,
+                this,
                 PopoverPlacement.BOTTOM,
                 2,
                 popup,
