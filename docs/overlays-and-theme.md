@@ -42,19 +42,19 @@ uiRoot.closeTopPopover();
 uiRoot.closePopovers();
 ```
 
-更常用的是直接使用高层封装：`UI.dialog(title, content).openIn(uiRoot)` 与 `UI.choicePopover(...).openAnchored(uiRoot, anchor, placement)`。
+更常用的是直接使用高层封装：`ETUI.dialog(title, content).openIn(uiRoot)` 与 `ETUI.choicePopover(...).openAnchored(uiRoot, anchor, placement)`。
 
 ---
 
-## 2. 全局跨屏 Overlay 宿主（`ClientOverlayManager`，零 Mixin）
+## 2. 全局跨屏 Overlay 宿主（`ETClientOverlayManager`，零 Mixin）
 
-`ClientOverlayManager` 允许外部模组（例如配方查看器 JIV、全局书签栏、HUD 工具栏）以**零 Mixin**方式向**任意 Minecraft `Screen`**（原版工作台/箱子/背包、第三方模组界面、ET 界面）挂载一套独立的 `UIRoot`。
+`ETClientOverlayManager` 允许外部模组（例如配方查看器 JIV、全局书签栏、HUD 工具栏）以**零 Mixin**方式向**任意 Minecraft `Screen`**（原版工作台/箱子/背包、第三方模组界面、ET 界面）挂载一套独立的 `UIRoot`。
 
 ### 2.1 注册全局 Overlay
 
 ```java
 // 在客户端初始化时注册（返回 Runnable 用于反注册）
-Runnable unregister = ClientOverlayManager.INSTANCE.registerOverlay(ctx -> {
+Runnable unregister = ETClientOverlayManager.INSTANCE.registerOverlay(ctx -> {
     // 仅在容器界面显示侧边栏
     if (!(ctx.hostScreen() instanceof AbstractContainerScreen<?>)) {
         return null;
@@ -64,7 +64,7 @@ Runnable unregister = ClientOverlayManager.INSTANCE.registerOverlay(ctx -> {
     Supplier<List<Rect>> exclusions = ctx::hostOccupiedRects;
 
     // 2. 构建避让宿主界面的侧边网格
-    PagedGrid<ItemStack> grid = UI.pagedGrid(allItems, (idx, stack) -> buildItemCell(stack, ctx))
+    PagedGrid<ItemStack> grid = ETUI.pagedGrid(allItems, (idx, stack) -> buildItemCell(stack, ctx))
         .cellSize(18, 18)
         .exclusionRects(exclusions);
 
@@ -81,13 +81,13 @@ Runnable unregister = ClientOverlayManager.INSTANCE.registerOverlay(ctx -> {
         return false;
     }));
 
-    return UI.absolute(abs -> abs.putPinned(grid, null, 8, 8, 8));
+    return ETUI.absolute(abs -> abs.putPinned(grid, null, 8, 8, 8));
 });
 ```
 
 ### 2.2 拖拽协议（`DragSession` + `IGhostDropTarget` + `IResourceHoverable`）
 
-`ClientOverlayManager` 会自动将 `ctx::hostGhostDropTargets` 注入给 `overlayRoot.setExternalDropTargetsSupplier(...)`，从而原生支持**跨 `UIRoot` 拖拽原料到幽灵槽位**：
+`ETClientOverlayManager` 会自动将 `ctx::hostGhostDropTargets` 注入给 `overlayRoot.setExternalDropTargetsSupplier(...)`，从而原生支持**跨 `UIRoot` 拖拽原料到幽灵槽位**：
 
 ```java
 // 在列表单元格的 onMouseDown 中启动 4px 阈值延迟拖拽（避免干扰普通左键点击查配方）
@@ -104,15 +104,15 @@ uiRoot.startPendingDrag(mouseX, mouseY, () ->
 
 ### 2.3 统一宿主接口（`IETUIScreen`）与静态查询 API
 
-- **`IETUIScreen`**（`xyz.eaker.etuilib.neoforge.IETUIScreen`）：仅定义 `UIRoot uiRoot()`。`ETContainerScreen`（含 `ETDynamicScreen`）与 `ETScreen` 已默认实现该接口；不继承 `ETScreen` 但内部持有 `UIRoot` 的混合自定义界面（例如 JIV 的 `RecipesGui`）只需 `implements IETUIScreen`，即可被避让区与交互查询统一识别。
+- **`IETUIScreen`**（`xyz.eaker.etlib.api.ui.IETUIScreen`）：仅定义 `UIRoot uiRoot()`。`ETContainerScreen`（含 `ETDynamicScreen`）与 `ETScreen` 已默认实现该接口；不继承 `ETScreen` 但内部持有 `UIRoot` 的混合自定义界面（例如 JIV 的 `RecipesGui`）只需 `implements IETUIScreen`，即可被避让区与交互查询统一识别。
 - **`UIRoot.occupiedRects()` 收集范围**：自动收集主界面树中所有可见且标记了 `occupiesScreenSpace(true)` 的节点，以及 `OverlayLayer.SIDE_OVERLAY` 与 `OverlayLayer.POPOVER` 中所有可见覆盖层矩形。
 - **静态查询方法**（无需持有 `OverlayContext`，适合像 JIV `ScreenHelper` 这类外部事件体系直接按 `Screen` 查询）：
 
 ```java
 // 自动优先识别 IETUIScreen，否则回退至 AbstractContainerScreen
-List<Rect> exclusions = ClientOverlayManager.hostOccupiedRects(screen);
-Object hovered = ClientOverlayManager.hoveredHostResource(screen);
-List<IGhostDropTarget> dropTargets = ClientOverlayManager.hostGhostDropTargets(screen);
+List<Rect> exclusions = ETClientOverlayManager.hostOccupiedRects(screen);
+Object hovered = ETClientOverlayManager.hoveredHostResource(screen);
+List<IGhostDropTarget> dropTargets = ETClientOverlayManager.hostGhostDropTargets(screen);
 ```
 
 ---
@@ -121,7 +121,7 @@ List<IGhostDropTarget> dropTargets = ClientOverlayManager.hostGhostDropTargets(s
 
 ### 3.1 内置主题与全局切换
 
-`xyz.eaker.etuilib.render.UITheme` 内置三套主题：
+`xyz.eaker.etlib.ui.render.UITheme` 内置三套主题：
 - `UITheme.VANILLA`（原版灰白 3D 倒角风格）
 - `UITheme.DARK`（现代暗灰风格，基于 `VANILLA` 贴图乘法染色派生）
 - `UITheme.ENDLESS_TECH`（深海蓝 + 青绿工业风格）
@@ -163,13 +163,13 @@ UITheme flat = UITheme.builder("mymod:flat", "Flat")
     .buildAndRegister();
 
 // 3. 一键重定向父主题全部非 Sprite 贴图路径（换皮快捷方式）
-// .rebindTextures("etuilib:textures/gui/theme/", "mymod:textures/gui/my_theme/")
+// .rebindTextures("etlib:textures/gui/theme/", "mymod:textures/gui/my_theme/")
 // .rebindAtlas("mymod:textures/gui/flat_atlas_v2.png")
 ```
 
 ### 3.3 资源包 JSON 主题（支持 `F3+T` 热重载）
 
-`ThemeManager` 会自动扫描所有资源包中的 `assets/<namespace>/et_themes/<id>.json`（`etuilib` 命名空间下的文件 ID 为 `<id>`，其他命名空间为 `<namespace>:<id>`）：
+`ETThemeManager` 会自动扫描所有资源包中的 `assets/<namespace>/et_themes/<id>.json`（`etlib` 命名空间下的文件 ID 为 `<id>`，其他命名空间为 `<namespace>:<id>`）：
 
 ```json
 {

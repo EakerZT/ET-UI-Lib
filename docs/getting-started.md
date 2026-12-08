@@ -1,6 +1,9 @@
 # 快速上手与项目接入
 
-本指南介绍如何在基于 **NeoForge (MC 26.1.x)** 的模组中引入 `et-uilib`，并快速编写一个带服务端同步的容器界面（`ETMenu` + `ETContainerScreen`）或纯客户端界面（`ETScreen`）。
+本指南介绍如何在基于 **NeoForge (MC 26.1.x)** 的模组中引入 `etlib`，并快速编写一个带服务端同步的容器界面（`IETUIHolder` 或 `ETMenu` + `ETContainerScreen`）或纯客户端界面（`ETScreen`）。
+
+> - 若需要为 `BlockEntity` / `SavedData` 启用 `@AutoPersist` 自动存档与 `@AutoSync` 区块合并同步，请参阅 [**`docs/auto-manage.md`**](auto-manage.md)。
+> - 若从旧版 `et-uilib (0.1)` 升级，请参阅 [**`docs/migration-to-etlib.md`**](migration-to-etlib.md)。
 
 ---
 
@@ -23,7 +26,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'io.github.eakerzt:etuilib-26.1.2-neoforge:0.1'
+    implementation 'io.github.eakerzt:etlib-26.1.2-neoforge:0.2'
 }
 ```
 
@@ -31,22 +34,22 @@ dependencies {
 
 ```toml
 [[dependencies."your_mod_id"]]
-modId = "etuilib"
+modId = "etlib"
 type = "required"
-versionRange = "[0.1,)"
+versionRange = "[0.2,)"
 ordering = "NONE"
 side = "BOTH"
 ```
 
-> `et-uilib` 启动时会自动完成以下注册，**调用方无需手动注册网络包、通用菜单或事件**：
-> - `ETUIMod`：自动注册 S2C (`SyncValueS2CPayload`) 与 C2S (`SyncActionC2SPayload`) 网络通道，以及内置通用菜单 `ETDynamicMenu`（`etuilib:dynamic_ui`）。
-> - `ETUIClientMod`：自动注册资源包主题热重载监听（`ThemeManager`）、全局跨屏 Overlay 宿主（`ClientOverlayManager`）以及内置通用界面 `ETDynamicScreen`。
+> `etlib` 启动时会自动完成以下注册，**调用方无需手动注册网络包、通用菜单或事件**：
+> - `ETLibMod`：自动注册 UI 网络通道（`SyncValueS2CPayload` / `SyncActionC2SPayload`）、AutoManage 区块批同步通道（`ChunkSyncBatchS2CPayload`）与 `ServerTickEvent.Post` 批同步钩子，以及内置通用菜单 `ETDynamicMenu`（`etlib:dynamic_ui`）。
+> - `ETLibClientMod`：自动注册资源包主题热重载监听（`ETThemeManager`）、全局跨屏 Overlay 宿主（`ETClientOverlayManager`）以及内置通用界面 `ETDynamicScreen`。
 
 ---
 
 ## 2. 示例一：零样板动态容器界面（推荐：`IETUIHolder` / `ETUIFactory`）
 
-如果你不想为每个机器都单独写一套 `XxxMenu`、`XxxScreen` 并手动注册 `MenuType`，可以直接使用内置的 **Holder + Factory** 机制——只需在 `BlockEntity` 上实现 `IETUIHolder`，在一个 `buildUI(ctx)` 方法中声明同步、槽位与组件树（返回 `UI.window(...)` 即可）。
+如果你不想为每个机器都单独写一套 `XxxMenu`、`XxxScreen` 并手动注册 `MenuType`，可以直接使用内置的 **Holder + Factory** 机制——只需在 `BlockEntity` 上实现 `IETUIHolder`，在一个 `buildUI(ctx)` 方法中声明同步、槽位与组件树（返回 `ETUI.window(...)` 即可）。
 
 > 该机制与下文手动继承 `ETMenu` / `ETContainerScreen` 的方式**完全并存、互不冲突**，按需选用即可。
 
@@ -60,17 +63,17 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import xyz.eaker.etuilib.core.Align;
-import xyz.eaker.etuilib.core.UIElement;
-import xyz.eaker.etuilib.neoforge.IETUIHolder;
-import xyz.eaker.etuilib.neoforge.ETSlot;
-import xyz.eaker.etuilib.neoforge.ETUIContext;
-import xyz.eaker.etuilib.neoforge.PosUIData;
-import xyz.eaker.etuilib.sync.SlotGroup;
-import xyz.eaker.etuilib.sync.SyncAction;
-import xyz.eaker.etuilib.sync.ISyncCodec;
-import xyz.eaker.etuilib.sync.SyncValue;
-import xyz.eaker.etuilib.widget.UI;
+import xyz.eaker.etlib.ui.core.Align;
+import xyz.eaker.etlib.ui.core.UIElement;
+import xyz.eaker.etlib.api.ui.IETUIHolder;
+import xyz.eaker.etlib.api.ui.ETSlot;
+import xyz.eaker.etlib.api.ui.ETUIContext;
+import xyz.eaker.etlib.api.ui.ETPosUIData;
+import xyz.eaker.etlib.ui.sync.SlotGroup;
+import xyz.eaker.etlib.ui.sync.SyncAction;
+import xyz.eaker.etlib.ui.sync.ISyncCodec;
+import xyz.eaker.etlib.ui.sync.SyncValue;
+import xyz.eaker.etlib.api.ui.ETUI;
 
 public class ExampleMachineBlockEntity extends BlockEntity implements IETUIHolder {
 
@@ -83,7 +86,7 @@ public class ExampleMachineBlockEntity extends BlockEntity implements IETUIHolde
     }
 
     @Override
-    public UIElement buildUI(ETUIContext<PosUIData> ctx) {
+    public UIElement buildUI(ETUIContext<ETPosUIData> ctx) {
         // 1. 注册 Shift-click 路由组与命名槽位
         ctx.registerSlotGroup(new SlotGroup("input", 100, true));
         ctx.registerSlotGroup(new SlotGroup("output", 50, false));
@@ -100,20 +103,20 @@ public class ExampleMachineBlockEntity extends BlockEntity implements IETUIHolde
                 SyncAction.of(() -> this.progress = 0f));
 
         // 3. 返回组件树（仅在打开界面时于双端各执行一次）
-        return UI.window(frame -> {
+        return ETUI.window(frame -> {
             frame.titleTab("示例机器");
             frame.body(
-                UI.column(col -> col.gap(6).padding(8),
-                    UI.row(row -> row.gap(8).alignCross(Align.CENTER),
-                        UI.slot("machine_in", "input"),
-                        UI.solidProgressBar(progressSync.state()).size(48, 12),
-                        UI.slot("machine_out", "output"),
-                        UI.spacer(1f),
-                        UI.checkbox(redstoneSync.state(), "红石控制")
+                ETUI.column(col -> col.gap(6).padding(8),
+                    ETUI.row(row -> row.gap(8).alignCross(Align.CENTER),
+                        ETUI.slot("machine_in", "input"),
+                        ETUI.solidProgressBar(progressSync.state()).size(48, 12),
+                        ETUI.slot("machine_out", "output"),
+                        ETUI.spacer(1f),
+                        ETUI.checkbox(redstoneSync.state(), "红石控制")
                             .onChange(redstoneSync::requestChange)
                     ),
-                    UI.button("重置").onClick(e -> resetAction.invoke()),
-                    UI.playerInventory()
+                    ETUI.button("重置").onClick(e -> resetAction.invoke()),
+                    ETUI.playerInventory()
                 )
             );
         });
@@ -127,25 +130,25 @@ public class ExampleMachineBlockEntity extends BlockEntity implements IETUIHolde
 @Override
 protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
     // 传入 Player 即可：服务端自动开窗并同步给客户端，客户端安全忽略
-    BlockEntityUIFactory.INSTANCE.open(player, pos);
+    ETBlockEntityUIFactory.INSTANCE.open(player, pos);
 
     // 需要按点击面打开不同 UI，或携带额外 NBT 参数时：
-    // BlockEntityUIFactory.INSTANCE.open(player, pos, hit.getDirection());
-    // BlockEntityUIFactory.INSTANCE.open(player, pos, hit.getDirection(), extraTag);
+    // ETBlockEntityUIFactory.INSTANCE.open(player, pos, hit.getDirection());
+    // ETBlockEntityUIFactory.INSTANCE.open(player, pos, hit.getDirection(), extraTag);
     return InteractionResult.SUCCESS;
 }
 ```
 
-在 `buildUI(ETUIContext<PosUIData> ctx)`、`uiTitle(PosUIData data)`、`stillValid(Player player, PosUIData data)` 中可通过 `ctx.data().side()`（点击的 `Direction`，未传时为 `null`）和 `ctx.data().extra()`（附加 `CompoundTag`，永不为 `null`）区分不同面或子配置界面。
+在 `buildUI(ETUIContext<ETPosUIData> ctx)`、`uiTitle(ETPosUIData data)`、`stillValid(Player player, ETPosUIData data)` 中可通过 `ctx.data().side()`（点击的 `Direction`，未传时为 `null`）和 `ctx.data().extra()`（附加 `CompoundTag`，永不为 `null`）区分不同面或子配置界面。
 
 > **注意**：`buildUI(ctx)` 会在打开界面时于**服务端与客户端各执行一次**，方法体内请避免直接引用 `Minecraft.getInstance()` 等客户端专有类；如需区分端侧请使用 `ctx.isClient()`。
 
 ### 2.3 扩展自定义 `ETUIFactory`（如模组专属 `MachineUIFactory`）
 
-如果你的模组有自定义的机器抽象（非直接继承 `BlockEntity`，例如类似 GTM 的 `MetaMachine`），可以继承 `ETUIFactory<D>` 并注册到 `ETUIManager`，继续复用 `et-uilib` 唯一的通用 `ETDynamicMenu` / `ETDynamicScreen`：
+如果你的模组有自定义的机器抽象（非直接继承 `BlockEntity`，例如类似 GTM 的 `MetaMachine`），可以继承 `ETUIFactory<D>` 并注册到 `ETUIManager`，继续复用 `etlib` 唯一的通用 `ETDynamicMenu` / `ETDynamicScreen`：
 
 ```java
-public final class MachineUIFactory extends ETUIFactory<PosUIData> {
+public final class MachineUIFactory extends ETUIFactory<ETPosUIData> {
     public static final MachineUIFactory INSTANCE = new MachineUIFactory();
 
     private MachineUIFactory() {
@@ -153,17 +156,17 @@ public final class MachineUIFactory extends ETUIFactory<PosUIData> {
     }
 
     @Override
-    public void writeData(PosUIData data, RegistryFriendlyByteBuf buf) {
+    public void writeData(ETPosUIData data, RegistryFriendlyByteBuf buf) {
         buf.writeBlockPos(data.pos());
     }
 
     @Override
-    public PosUIData readData(Player player, RegistryFriendlyByteBuf buf) {
-        return new PosUIData(player, buf.readBlockPos());
+    public ETPosUIData readData(Player player, RegistryFriendlyByteBuf buf) {
+        return new ETPosUIData(player, buf.readBlockPos());
     }
 
     @Override
-    public IETUIBaseHolder<PosUIData> resolveHolder(PosUIData data) {
+    public IETUIBaseHolder<ETPosUIData> resolveHolder(ETPosUIData data) {
         return MyMachineHelper.getMachine(data.level(), data.pos());
     }
 }
@@ -178,7 +181,7 @@ ETUIManager.registerFactory(MachineUIFactory.INSTANCE);
 
 典型机器界面由两部分组成：
 1. **Menu** 继承 `ETMenu`：声明命名槽位（`addNamedSlot` / `addPlayerInventorySlots`）、`SlotGroup` Shift-click 优先级、以及 `SyncValue` / `SyncAction`。
-2. **Screen** 继承 `ETContainerScreen<YourMenu>`：仅需实现 `buildUI()`，用 `UI` 静态 DSL 声明界面树。
+2. **Screen** 继承 `ETContainerScreen<YourMenu>`：仅需实现 `buildUI()`，用 `ETUI` 静态 DSL 声明界面树。
 
 ### 3.1 定义 Menu（`ExampleMachineMenu.java`）
 
@@ -190,12 +193,12 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
-import xyz.eaker.etuilib.neoforge.ETMenu;
-import xyz.eaker.etuilib.neoforge.ETSlot;
-import xyz.eaker.etuilib.sync.SlotGroup;
-import xyz.eaker.etuilib.sync.SyncAction;
-import xyz.eaker.etuilib.sync.ISyncCodec;
-import xyz.eaker.etuilib.sync.SyncValue;
+import xyz.eaker.etlib.api.ui.ETMenu;
+import xyz.eaker.etlib.api.ui.ETSlot;
+import xyz.eaker.etlib.ui.sync.SlotGroup;
+import xyz.eaker.etlib.ui.sync.SyncAction;
+import xyz.eaker.etlib.ui.sync.ISyncCodec;
+import xyz.eaker.etlib.ui.sync.SyncValue;
 
 public class ExampleMachineMenu extends ETMenu {
 
@@ -254,10 +257,10 @@ package com.example.mod.client;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
-import xyz.eaker.etuilib.core.Align;
-import xyz.eaker.etuilib.core.UIElement;
-import xyz.eaker.etuilib.neoforge.ETContainerScreen;
-import xyz.eaker.etuilib.widget.UI;
+import xyz.eaker.etlib.ui.core.Align;
+import xyz.eaker.etlib.ui.core.UIElement;
+import xyz.eaker.etlib.api.ui.ETContainerScreen;
+import xyz.eaker.etlib.api.ui.ETUI;
 
 import com.example.mod.menu.ExampleMachineMenu;
 
@@ -269,27 +272,27 @@ public class ExampleMachineScreen extends ETContainerScreen<ExampleMachineMenu> 
 
     @Override
     protected UIElement buildUI() {
-        return UI.window(frame -> {
+        return ETUI.window(frame -> {
             frame.titleTab("示例机器");
 
             frame.body(
-                UI.column(col -> col.gap(6).padding(8),
+                ETUI.column(col -> col.gap(6).padding(8),
                     // 机器加工区：输入槽 -> 进度条 -> 输出槽
-                    UI.row(row -> row.gap(8).alignCross(Align.CENTER),
-                        UI.slot("machine_in", ExampleMachineMenu.GROUP_INPUT),
-                        UI.solidProgressBar(menu.progress.state()).size(48, 12),
-                        UI.slot("machine_out", ExampleMachineMenu.GROUP_OUTPUT),
-                        UI.spacer(1f),
-                        UI.checkbox(menu.redstoneEnabled.state(), "红石控制")
+                    ETUI.row(row -> row.gap(8).alignCross(Align.CENTER),
+                        ETUI.slot("machine_in", ExampleMachineMenu.GROUP_INPUT),
+                        ETUI.solidProgressBar(menu.progress.state()).size(48, 12),
+                        ETUI.slot("machine_out", ExampleMachineMenu.GROUP_OUTPUT),
+                        ETUI.spacer(1f),
+                        ETUI.checkbox(menu.redstoneEnabled.state(), "红石控制")
                             .onChange(menu.redstoneEnabled::requestChange)
                     ),
                     // 操作按钮
-                    UI.row(row -> row.gap(4),
-                        UI.button("重置")
+                    ETUI.row(row -> row.gap(4),
+                        ETUI.button("重置")
                             .onClick(e -> menu.resetAction.invoke())
                     ),
                     // 标准玩家背包 + 快捷栏（自动绑定 player_inv_* / player_hotbar_*）
-                    UI.playerInventory()
+                    ETUI.playerInventory()
                 )
             );
         });
@@ -309,11 +312,11 @@ public class ExampleMachineScreen extends ETContainerScreen<ExampleMachineMenu> 
 package com.example.mod.client;
 
 import net.minecraft.network.chat.Component;
-import xyz.eaker.etuilib.core.State;
-import xyz.eaker.etuilib.core.UIElement;
-import xyz.eaker.etuilib.neoforge.ETScreen;
-import xyz.eaker.etuilib.render.UITheme;
-import xyz.eaker.etuilib.widget.UI;
+import xyz.eaker.etlib.ui.core.State;
+import xyz.eaker.etlib.ui.core.UIElement;
+import xyz.eaker.etlib.api.ui.ETScreen;
+import xyz.eaker.etlib.ui.render.UITheme;
+import xyz.eaker.etlib.api.ui.ETUI;
 
 import java.util.List;
 
@@ -329,19 +332,19 @@ public class ExampleConfigScreen extends ETScreen {
 
     @Override
     protected UIElement buildUI() {
-        return UI.window(frame -> {
+        return ETUI.window(frame -> {
             frame.titleTab("配置中心");
             frame.body(
-                UI.column(col -> col.gap(6).padding(8).width(220),
-                    UI.textField(search).placeholder("搜索配置...").width(200),
-                    UI.intSlider(volume, 0, 100, 5)
+                ETUI.column(col -> col.gap(6).padding(8).width(220),
+                    ETUI.textField(search).placeholder("搜索配置...").width(200),
+                    ETUI.intSlider(volume, 0, 100, 5)
                         .formatInt(v -> "音量: " + v + "%")
                         .width(200),
-                    UI.dropdown(theme, List.of(UITheme.VANILLA, UITheme.DARK, UITheme.ENDLESS_TECH))
+                    ETUI.dropdown(theme, List.of(UITheme.VANILLA, UITheme.DARK, UITheme.ENDLESS_TECH))
                         .labelFormatter(UITheme::name)
                         .onSelect(UITheme::setGlobal)
                         .width(200),
-                    UI.button("关闭").onClick(e -> onClose())
+                    ETUI.button("关闭").onClick(e -> onClose())
                 )
             );
         });

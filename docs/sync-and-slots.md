@@ -1,6 +1,6 @@
 # 双端同步与容器槽位系统
 
-`et-uilib` 采用**服务端权威单向数据流**（S2C 状态增量推送 + C2S 语义化 RPC），并通过**只增不删的命名槽位表 + 动态重绑**彻底避免动态 Tab 或滚动槽位破坏原版 `AbstractContainerMenu.slots` 索引。
+`etlib` 采用**服务端权威单向数据流**（S2C 状态增量推送 + C2S 语义化 RPC），并通过**只增不删的命名槽位表 + 动态重绑**彻底避免动态 Tab 或滚动槽位破坏原版 `AbstractContainerMenu.slots` 索引。
 
 ---
 
@@ -32,7 +32,7 @@ SyncValue<Boolean> autoOutput = syncManager.syncValue(
 ```
 
 - **客户端用法**：
-  - 读取与响应式绑定：`autoOutput.state()` 返回 `State<Boolean>`，可直接传给 `UI.checkbox(autoOutput.state())`、`UI.progressBar(progress.state())` 或 `UI.label(...)`。
+  - 读取与响应式绑定：`autoOutput.state()` 返回 `State<Boolean>`，可直接传给 `ETUI.checkbox(autoOutput.state())`、`ETUI.progressBar(progress.state())` 或 `ETUI.label(...)`。
   - 请求服务端修改：`autoOutput.requestChange(newValue)`（发送 C2S 包，服务端修改后在下一次 `broadcastChanges()` 自动 S2C 回推，保持单向数据流）。
 
 ### 1.2 `SyncAction<T>`（纯 C2S 语义化 RPC）
@@ -59,7 +59,7 @@ setTier.invoke(3);
 
 ### 1.3 内置与自定义 `ISyncCodec<T>`
 
-`xyz.eaker.etuilib.sync.ISyncCodec` 内置以下编解码器：
+`xyz.eaker.etlib.ui.sync.ISyncCodec` 内置以下编解码器：
 - `ISyncCodec.INT`、`ISyncCodec.LONG`、`ISyncCodec.FLOAT`、`ISyncCodec.DOUBLE`
 - `ISyncCodec.BOOLEAN`、`ISyncCodec.STRING`、`ISyncCodec.STRING_LIST`、`ISyncCodec.UNIT`（`Void`）
 - `ISyncCodec.enumCodec(MyEnum.class)`
@@ -121,12 +121,14 @@ syncManager.unregisterTab("energy_hatch_1");
 ```java
 var grid = ctx.scrollableSlotGrid("inv_scroll", container, 0, 54, "bus_", "bus", 9, 4);
 // 客户端直接放进布局并绑定滚动条或滚动条耳翼
-UI.row(grid.widget(), grid.scrollBar().height(4 * 18));
+ETUI.row(grid.widget(), grid.scrollBar().height(4 * 18));
 ```
 
-### 1.6 NeoForge 注册表 Codec 与默认幽灵槽绑定
+### 1.6 统一类型注册中心（`ETValueRegistry`）与默认幽灵槽绑定
 
-- **`NeoForgeSyncCodecs`**：提供 `TAG`、`registry(Codec, HolderLookup.Provider [, fallback])`、`itemStack(registries)`、`fluidStack(registries)`、`itemResource(registries)`、`fluidResource(registries)`（可通过 `ctx.registries()` 获取当前维度注册表）。
+- **`ETValueRegistry` 与 `ctx.syncCodec(...)`（替代旧版 `NeoForgeSyncCodecs`）**：
+  - 所有内置 MC/NeoForge 类型（`CompoundTag`、`ItemStack`、`FluidStack`、`ItemResource`、`FluidResource`、`BlockPos`、`Identifier`、`Component` 等）及下游在 `ETValueRegistry.registerCodec(...)` 注册的自定义业务类型，均可直接在 UI 中通过 **`ctx.syncCodec(MyType.class [, fallback])`** 或 **`ETValueRegistry.toSyncCodec(MyType.class, registries [, fallback])`** 转为 `ISyncCodec<T>`，做到“一次注册、AutoManage 与 UI 两边复用”。
+  - 临时包装单个 Mojang `Codec` 可使用 `ETValueRegistry.codecSync(codec, registries [, fallback])`；原生 NBT 标签可使用 `ETValueRegistry.TAG_SYNC_CODEC`。
 - **`ctx.ghostItemSlot(getter, onSet)` / `ctx.ghostFluidSlot(getter, onSet [, customItemExtractor])`**：自动接入玩家鼠标携带物、空栈转换、原生渲染与 Tooltip、标准流体容器取样（`Capabilities.Fluid.ITEM` + 原版 `BucketItem`，并支持优先调用业务自定义流体提取器）以及默认 `ThemeSlot.FLUID_SLOT`（`fluid_slot.png`）底图。
 
 ---

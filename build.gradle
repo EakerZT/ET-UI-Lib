@@ -20,6 +20,7 @@ java {
 
 neoForge {
     version = neo_version
+    addModdingDependenciesTo(sourceSets.test)
 
     accessTransformers {
         from(file('src/main/resources/META-INF/accesstransformer.cfg'))
@@ -124,6 +125,6 @@ publishing {
 
 tasks.register('publishToEaker') {
     group = 'publishing'
-    description = 'Publishes ET-UILib to the self-hosted Eaker Maven repository.'
+    description = 'Publishes ETLib to the self-hosted Eaker Maven repository.'
     dependsOn('publishAllPublicationsToEakerRepository')
 }

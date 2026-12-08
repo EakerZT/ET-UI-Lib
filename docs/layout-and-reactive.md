@@ -1,12 +1,12 @@
 # 布局系统与响应式运行时
 
-`et-uilib` 采用零外部依赖的单趟 `measure(Constraints) -> layout(x, y)` 约束协议（类似 Compose / Flutter），搭配细粒度 Signal / Computed / Effect 响应式系统。
+`etlib` 采用零外部依赖的单趟 `measure(Constraints) -> layout(x, y)` 约束协议（类似 Compose / Flutter），搭配细粒度 Signal / Computed / Effect 响应式系统。
 
 ---
 
 ## 1. `UIElement` 通用 API
 
-所有布局容器与控件均继承自 `xyz.eaker.etuilib.core.UIElement`，支持流畅链式配置：
+所有布局容器与控件均继承自 `xyz.eaker.etlib.ui.core.UIElement`，支持流畅链式配置：
 
 ### 1.1 尺寸与盒模型
 | 方法 | 说明 |
@@ -56,40 +56,40 @@
 
 ---
 
-## 2. 布局容器（`xyz.eaker.etuilib.layout`）
+## 2. 布局容器（`xyz.eaker.etlib.ui.layout`）
 
-均可通过 `UI.*` 静态工厂创建：
+均可通过 `ETUI.*` 静态工厂创建：
 
 | 容器 | DSL 入口 | 核心配置方法 | 行为说明 |
 | :--- | :--- | :--- | :--- |
-| **`Row`** | `UI.row(children...)`<br>`UI.row(cfg, children...)` | `.gap(int)`<br>`.alignCross(Align)` | 水平排列；支持子元素 `.weight(f)` 弹性伸缩与 `.alignSelf(Align)` |
-| **`Column`** | `UI.column(children...)`<br>`UI.column(cfg, children...)` | `.gap(int)`<br>`.alignCross(Align)` | 垂直排列；支持子元素 `.weight(f)` 与 `.alignSelf(Align)` |
-| **`Grid`** | `UI.grid(cfg, children...)` | `.columns(int)`<br>`.cellSize(w, h)`<br>`.gap(gapX, gapY)` | 固定列数与单元格尺寸的网格布局（如 `9` 列 `18x18` 物品槽） |
-| **`Stack`** | `UI.stack(children...)`<br>`UI.stack(cfg, children...)` | `.align(Align)`<br>`.put(child)`<br>`.put(child, alignX, alignY)` | 叠层容器，支持单子元素二维九宫格对齐（如右上角 `Align.END, Align.START`），按 `zIndex` 与添加顺序叠加 |
-| **`AbsoluteLayout`** | `UI.absolute()`<br>`UI.absolute(cfg)` | `.put(child, x, y)`<br>`.put(child, Supplier<Rect>)`<br>`.putPinned(child, left, top, right, bottom)`<br>`.setPosition(child, x, y)` | 绝对定位 / 四边钉选 / 动态矩形定位（适合配方连线、自定义画布、屏幕边缘停靠） |
-| **`ScrollView`** | `UI.scrollView(cfg, children...)` | `.scrollStep(int px)`<br>`.scrollOffsetState()`<br>`.canScroll()` / `.maxScroll()`<br>`.scrollProgress()` / `.setScrollProgress(f)` | 垂直滚动容器（自动开启裁剪）；可配合 `UI.scrollBar(sv)` 或 `UI.scrollBarEar(sv, h)` 双向绑定 |
-| **`Spacer`** | `UI.spacer()`<br>`UI.spacer(weight)` | 继承 `UIElement`（默认 `hitTestable(false)`） | 空白占位符，默认 `weight = 1f` 用于将后续元素推至边缘 |
+| **`Row`** | `ETUI.row(children...)`<br>`ETUI.row(cfg, children...)` | `.gap(int)`<br>`.alignCross(Align)` | 水平排列；支持子元素 `.weight(f)` 弹性伸缩与 `.alignSelf(Align)` |
+| **`Column`** | `ETUI.column(children...)`<br>`ETUI.column(cfg, children...)` | `.gap(int)`<br>`.alignCross(Align)` | 垂直排列；支持子元素 `.weight(f)` 与 `.alignSelf(Align)` |
+| **`Grid`** | `ETUI.grid(cfg, children...)` | `.columns(int)`<br>`.cellSize(w, h)`<br>`.gap(gapX, gapY)` | 固定列数与单元格尺寸的网格布局（如 `9` 列 `18x18` 物品槽） |
+| **`Stack`** | `ETUI.stack(children...)`<br>`ETUI.stack(cfg, children...)` | `.align(Align)`<br>`.put(child)`<br>`.put(child, alignX, alignY)` | 叠层容器，支持单子元素二维九宫格对齐（如右上角 `Align.END, Align.START`），按 `zIndex` 与添加顺序叠加 |
+| **`AbsoluteLayout`** | `ETUI.absolute()`<br>`ETUI.absolute(cfg)` | `.put(child, x, y)`<br>`.put(child, Supplier<Rect>)`<br>`.putPinned(child, left, top, right, bottom)`<br>`.setPosition(child, x, y)` | 绝对定位 / 四边钉选 / 动态矩形定位（适合配方连线、自定义画布、屏幕边缘停靠） |
+| **`ScrollView`** | `ETUI.scrollView(cfg, children...)` | `.scrollStep(int px)`<br>`.scrollOffsetState()`<br>`.canScroll()` / `.maxScroll()`<br>`.scrollProgress()` / `.setScrollProgress(f)` | 垂直滚动容器（自动开启裁剪）；可配合 `ETUI.scrollBar(sv)` 或 `ETUI.scrollBarEar(sv, h)` 双向绑定 |
+| **`Spacer`** | `ETUI.spacer()`<br>`ETUI.spacer(weight)` | 继承 `UIElement`（默认 `hitTestable(false)`） | 空白占位符，默认 `weight = 1f` 用于将后续元素推至边缘 |
 
-### 声明式重复子节点（`UI.repeat` / `UI.forEach` 与 `addRepeat` / `addEach`）
+### 声明式重复子节点（`ETUI.repeat` / `ETUI.forEach` 与 `addRepeat` / `addEach`）
 
-`UI.row` / `column` / `grid` / `stack` / `scrollView` 均同时支持 `UIElement...` 与 `Collection<? extends UIElement>`。批量构建固定或集合驱动的子节点时，无需手写 `ArrayList` 循环：
+`ETUI.row` / `column` / `grid` / `stack` / `scrollView` 均同时支持 `UIElement...` 与 `Collection<? extends UIElement>`。批量构建固定或集合驱动的子节点时，无需手写 `ArrayList` 循环：
 
 ```java
-// 整排/整网格直接传 UI.repeat / UI.forEach（返回 UIElement[]，自动跳过 null）
-UI.row(r -> r.gap(0), UI.repeat(UPGRADE_SLOTS, i -> upgradeSlot(ctx, i)));
-UI.grid(g -> g.columns(3).cellSize(18, 18), UI.forEach(items, (i, item) -> makeSlot(i, item)));
+// 整排/整网格直接传 ETUI.repeat / ETUI.forEach（返回 UIElement[]，自动跳过 null）
+ETUI.row(r -> r.gap(0), ETUI.repeat(UPGRADE_SLOTS, i -> upgradeSlot(ctx, i)));
+ETUI.grid(g -> g.columns(3).cellSize(18, 18), ETUI.forEach(items, (i, item) -> makeSlot(i, item)));
 
 // 与其他子节点混排时使用 UIElement 链式 addRepeat / addEach
-UI.row(r -> r.gap(4).alignCross(Align.CENTER)
-    .addChild(UI.label("升级:"))
+ETUI.row(r -> r.gap(4).alignCross(Align.CENTER)
+    .addChild(ETUI.label("升级:"))
     .addRepeat(UPGRADE_SLOTS, i -> upgradeSlot(ctx, i))
-    .addChild(UI.iconButton(...))
+    .addChild(ETUI.iconButton(...))
 );
 ```
 
 ### `AbsoluteLayout` 钉选示例
 ```java
-UI.absolute(abs -> {
+ETUI.absolute(abs -> {
     // 固定坐标
     abs.put(arrowIcon, 76, 34);
     // 贴右边停靠（left=null, top=8, right=8, bottom=8）
@@ -103,7 +103,7 @@ UI.absolute(abs -> {
 
 ## 3. 响应式运行时（`State` / `Computed` / `ObservableList` / `Reactive`）
 
-`et-uilib` 内置无反射、线程局部（`ThreadLocal`）的自动依赖追踪引擎，类似 SolidJS / Preact Signals。
+`etlib` 内置无反射、线程局部（`ThreadLocal`）的自动依赖追踪引擎，类似 SolidJS / Preact Signals。
 
 ### 3.1 `State<T>`
 ```java
@@ -156,6 +156,6 @@ int current = Reactive.untracked(() -> count.get());
 ### 3.5 与 `UIElement` 生命周期集成（防内存泄漏）
 在控件构建时，优先使用以下内置响应式集成方式，界面关闭（`UIRoot.dispose()`）或节点被移除时会自动清理所有订阅：
 - `element.visibleWhen(() -> someState.get())`
-- `UI.label(() -> "进度: " + progress.get() + "%")`
+- `ETUI.label(() -> "进度: " + progress.get() + "%")`
 - `element.bindEffect(() -> { ... })`
 - `element.bindLifecycle(() -> state.subscribe(val -> ...))`

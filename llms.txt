@@ -1,113 +1,109 @@
-# et-uilib (Endless Tech UI Library) — AI Agent Quick Reference
+# etlib (Endless Tech Foundation Library) — AI Agent Quick Reference
 
-> Single-page, zero-hallucination reference for coding agents integrating `et-uilib` in Minecraft **26.1.2 / NeoForge 26.1.2.114+ / Java 25** mods.
-> Detailed guides: `docs/getting-started.md`, `docs/layout-and-reactive.md`, `docs/widgets.md`, `docs/sync-and-slots.md`, `docs/overlays-and-theme.md`.
+> Single-page, zero-hallucination reference for coding agents integrating `etlib` in Minecraft **26.1.2 / NeoForge 26.1.2.114+ / Java 25** mods.
+> Detailed guides: `docs/auto-manage.md`, `docs/getting-started.md`, `docs/layout-and-reactive.md`, `docs/widgets.md`, `docs/sync-and-slots.md`, `docs/overlays-and-theme.md`, `docs/migration-to-etlib.md`.
 
 ## 1. Coordinates & Setup
 - Maven repo: `https://maven.eaker.xyz/releases`
-- Artifact: `io.github.eakerzt:etuilib-26.1.2-neoforge:0.1`
-- Mod ID: `etuilib` (auto-registers S2C/C2S payloads, `ThemeManager`, and `ClientOverlayManager` — do NOT register them manually).
-- Base package: `xyz.eaker.etuilib`
+- Artifact: `io.github.eakerzt:etlib-26.1.2-neoforge:0.1`
+- Mod ID: `etlib` (auto-registers UI S2C/C2S payloads, AutoManage `ChunkSyncBatchS2CPayload` + `ServerTickEvent.Post` batcher, `ETThemeManager`, and `ETClientOverlayManager` — do NOT register them manually).
+- Base package: `xyz.eaker.etlib` (downstream mods primarily import from `xyz.eaker.etlib.api.*` and `xyz.eaker.etlib.ui.*`).
 
 ## 2. Architecture Rules (Must Follow)
-1. **Container UI**: Extend `xyz.eaker.etuilib.neoforge.ETMenu` + `xyz.eaker.etuilib.neoforge.ETContainerScreen<T>`. Implement `buildUI()` only; do NOT override `extractBackground` / `extractLabels` / input methods unless adding custom behavior.
-2. **Standalone UI (no inventory)**: Extend `xyz.eaker.etuilib.neoforge.ETScreen` and implement `buildUI()`.
-3. **Never mutate `AbstractContainerMenu.slots`**: Always register slots via `addNamedSlot(key, new ETSlot(inv, idx), group)` or `getOrCreateSlot(key, factory, group)`. Use `etSlot.rebind(container, idx)` / `unbind()` for dynamic containers.
-4. **Never hardcode `ETSlot` screen x/y**: Pass `(0, 0)` (or use `new ETSlot(container, idx)`). `ETContainerScreen` automatically syncs every visible in-clip `SlotWidget` position to its matching `ETSlot` after every layout pass, and moves hidden/clipped slots offscreen (`-10000, -10000`) with `setClientLayoutActive(false)`.
-5. **Player Inventory**: Call `addPlayerInventorySlots(playerInv)` in `ETMenu` and place `UI.playerInventory()` in `buildUI()`. Default groups: `"player_inventory"` (priority `0`), `"player_hotbar"` (priority `-10`).
-6. **Unidirectional Sync**: Server owns truth via `SyncValue.readOnly(...)` / `SyncValue.readWrite(...)` and `SyncAction`. Client reads `syncValue.state()` (`State<T>`) and sends requests via `syncValue.requestChange(v)` or `syncAction.invoke(payload)`.
-7. **Dynamic Tabs**: Use `DynamicTabController` + `TabEntry` + `UI.tabContent(tabs)`. Scope per-tab sync handlers with `syncManager.syncTabValue(tabId, key, ...)` / `syncTabAction(...)` and clean up with `syncManager.unregisterTab(tabId)`.
-8. **Lifecycle Safety**: Inside `buildUI()`, attach reactive listeners via `element.visibleWhen(...)`, `element.bindEffect(...)`, or `element.bindLifecycle(() -> state.subscribe(...))` so subscriptions auto-dispose on `UIRoot.dispose()` / unmount.
-9. **Window Centering**: `WindowFrame` centers strictly on `mainPanel`. Right scroll ears (`UI.scrollBarEar(sv, h).visibleWhen(sv::canScroll)`) and left ears/toolbars never shift the window horizontally.
-10. **MC 26.1 Rendering**: Uses `GuiGraphicsExtractor` and `graphics.nextStratum()` (handled internally by `ETContainerScreen` / `ETScreen` / `ClientOverlayManager`).
+1. **AutoManage Persistence & World Sync (`xyz.eaker.etlib.api.manager`)**:
+   - Extend `ETManagedBlockEntity` for block entities: annotate fields with `@AutoPersist` (or `@AutoPersist("custom_key")`), `@AutoSync`, `@AutoRerender`, and client callback methods with `@OnClientFieldChange("field")` (`void fn()` or `void fn(T oldVal, T newVal)`).
+   - `ETManagedBlockEntity` automatically isolates all `@AutoPersist` fields under child node `"auto_manage_data"` (and initial binary sync under `"auto_manage_sync"`), preventing collisions with vanilla root BE keys (`id`, `x`, `y`, `z`, `components`).
+   - Dirty marking is **explicit / manual** (no per-tick reflection polling): call `markSyncDirty("field1", ...)` for network-only sync, `markDirty()` for chunk save (`setChanged()`), or `markDirty("field1", ...)` for both. Default sync mode is `ETSyncMode.CHUNK_BATCH` (skips serialization when no real players watch the chunk; splits batches > 256 KB).
+   - `final` managed fields are ONLY allowed on in-place mutable types (`ValueIOSerializable` like `ItemStacksResourceHandler`/`FluidStacksResourceHandler`, nested `IETManaged`, mutable `List`/`Set`/`Map`); `final` on immutable types (`int`, `String`, `BlockPos`, etc.) fails fast at scan time.
+   - Extend `ETManagedSavedData` for world data and build its `SavedDataType<T>` via `ETManagedSavedData.createType(id, MySavedData::new)` (no manual `Codec`; `@AutoSync` is forbidden on `SavedData`).
+2. **Unified Type Registration (`ETValueRegistry`)**:
+   - Register custom types once via `ETValueRegistry.registerCodec(Cls.class, CODEC [, STREAM_CODEC])`, `registerRegistry(Cls.class, REGISTRY)`, `register(Cls.class, transformer)`, or `registerGeneric(...)`.
+   - Reuse in UI container sync via `ctx.syncCodec(Cls.class [, fallback])` or `ETValueRegistry.toSyncCodec(Cls.class, registries [, fallback])` (replaces old `NeoForgeSyncCodecs`).
+3. **Dynamic Container UI (`IETUIHolder`) or Custom `ETMenu` + `ETContainerScreen<T>`**:
+   - Zero-boilerplate: implement `IETUIHolder` on your `BlockEntity` (`UIElement buildUI(ETUIContext<ETPosUIData> ctx)`) and open via `ETBlockEntityUIFactory.INSTANCE.open(player, pos)`.
+   - Standalone client UI (no inventory): extend `ETScreen` and implement `buildUI()`.
+   - Use static DSL **`ETUI.*`** (`xyz.eaker.etlib.api.ui.ETUI`).
+4. **Never mutate `AbstractContainerMenu.slots` or hardcode `ETSlot` x/y**:
+   - Register slots via `addNamedSlot(key, new ETSlot(inv, idx), group)` or `getOrCreateSlot(key, factory, group)` with `(0, 0)` coords. `ETContainerScreen` syncs visible in-clip `SlotWidget` coords after layout and moves hidden/clipped slots offscreen (`-10000, -10000`) with `setClientLayoutActive(false)`.
+   - Call `addPlayerInventorySlots(playerInv)` (or `ctx.addPlayerInventorySlots()`) and place `ETUI.playerInventory()` in `buildUI()`.
+5. **Lifecycle & Window Centering**:
+   - Attach reactive listeners via `element.visibleWhen(...)`, `element.bindEffect(...)`, or `element.bindLifecycle(...)` so subscriptions auto-dispose on `UIRoot.dispose()`.
+   - `WindowFrame` centers strictly on `mainPanel`; side ears/scrollbars never shift horizontal centering.
 
-## 3. Minimal Container Template
+## 3. Minimal AutoManage + Dynamic UI Template
 
 ```java
-// Menu
-public class MyMenu extends ETMenu {
-    public final SyncValue<Float> progress;
-    public final SyncValue<Boolean> active;
-    public final SyncAction<Void> clearAction;
+public class GrinderBlockEntity extends ETManagedBlockEntity implements IETUIHolder {
+    @AutoPersist private final SimpleContainer inv = new SimpleContainer(2); // or ItemStacksResourceHandler
+    @AutoPersist @AutoSync private float progress = 0f;
+    @AutoPersist @AutoSync @AutoRerender private boolean active = false;
 
-    public MyMenu(MenuType<?> type, int id, Inventory playerInv, Container inv) {
-        super(type, id, playerInv.player);
-        syncManager.registerSlotGroup(new SlotGroup("in", 100, true));
-        syncManager.registerSlotGroup(new SlotGroup("out", 50, false));
-        addNamedSlot("in_0", new ETSlot(inv, 0), "in");
-        addNamedSlot("out_0", new ETSlot(inv, 1).filter(s -> false), "out");
-        addPlayerInventorySlots(playerInv);
-
-        progress = syncManager.syncValue("progress", SyncValue.readOnly(SyncCodec.FLOAT, 0f, () -> 0f));
-        active = syncManager.syncValue("active", SyncValue.readWrite(SyncCodec.BOOLEAN, false, () -> false, v -> {}));
-        clearAction = syncManager.syncAction("clear", SyncAction.of(() -> {}));
+    public GrinderBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+        super(type, pos, state);
     }
-    @Override public boolean stillValid(Player p) { return true; }
-}
 
-// Screen
-public class MyScreen extends ETContainerScreen<MyMenu> {
-    public MyScreen(MyMenu menu, Inventory inv, Component title) { super(menu, inv, title); }
-    @Override protected UIElement buildUI() {
-        return UI.window(frame -> {
-            frame.titleTab("My Machine");
-            frame.body(UI.column(c -> c.gap(6).padding(8),
-                UI.row(r -> r.gap(6).alignCross(Align.CENTER),
-                    UI.slot("in_0", "in"),
-                    UI.solidProgressBar(menu.progress.state()).size(48, 12),
-                    UI.slot("out_0", "out"),
-                    UI.spacer(1f),
-                    UI.checkbox(menu.active.state(), "Active").onChange(menu.active::requestChange),
-                    UI.button("Clear").onClick(e -> menu.clearAction.invoke())
+    @OnClientFieldChange("active")
+    private void onClientActiveChanged(boolean oldVal, boolean newVal) {
+        // Optional client-side reaction (e.g. sound/particle toggle); @AutoRerender already refreshes block model
+    }
+
+    @Override
+    public UIElement buildUI(ETUIContext<ETPosUIData> ctx) {
+        ctx.registerSlotGroup(new SlotGroup("in", 100, true));
+        ctx.registerSlotGroup(new SlotGroup("out", 50, false));
+        ctx.addNamedSlot("in_0", new ETSlot(inv, 0), "in");
+        ctx.addNamedSlot("out_0", new ETSlot(inv, 1).canPlace(false), "out");
+        ctx.addPlayerInventorySlots();
+
+        var progSync = ctx.syncValue("progress", SyncValue.readOnly(ISyncCodec.FLOAT, 0f, () -> this.progress));
+        var actSync = ctx.syncValue("active", SyncValue.readWrite(
+                ISyncCodec.BOOLEAN, false, () -> this.active, v -> { this.active = v; markDirty("active"); }));
+        var clearAct = ctx.syncAction("clear", SyncAction.of(() -> { this.progress = 0f; markDirty("progress"); }));
+
+        return ETUI.window(frame -> {
+            frame.titleTab("Grinder");
+            frame.body(ETUI.column(c -> c.gap(6).padding(8),
+                ETUI.row(r -> r.gap(6).alignCross(Align.CENTER),
+                    ETUI.slot("in_0", "in"),
+                    ETUI.solidProgressBar(progSync.state()).size(48, 12),
+                    ETUI.slot("out_0", "out"),
+                    ETUI.spacer(1f),
+                    ETUI.checkbox(actSync.state(), "Active").onChange(actSync::requestChange),
+                    ETUI.button("Clear").onClick(e -> clearAct.invoke())
                 ),
-                UI.playerInventory()
+                ETUI.playerInventory()
             ));
         });
     }
 }
+// Open from Block#useWithoutItem: ETBlockEntityUIFactory.INSTANCE.open(player, pos);
 ```
 
 ## 4. Package & API Cheat Sheet
 
-### `xyz.eaker.etuilib.core`
-- `State<T>`: `State.of(v)`, `get()`, `peek()`, `set(v)`, `update(fn)`, `map(fn)`, `subscribe(fn)`
-- `Computed<T>`: `Computed.of(fn)` / `Reactive.computed(fn)`, `get()`, `peek()`, `map(fn)`, `subscribe(fn)`, `dispose()`
-- `ObservableList<T>`: `ObservableList.of(list)`, `view()`, `size()`, `isEmpty()`, `get(i)`, `add(...)`, `remove(...)`, `removeIf(...)`, `setAll(list)`, `subscribe(fn)`
-- `Reactive`: `effect(Runnable)`, `computed(Supplier)`, `batch(Runnable)`, `untracked(Supplier|Runnable)`
-- `UIElement` fluent methods: `id`, `width`, `height`, `size`, `minSize`, `padding`, `margin`, `marginTop`, `marginLeft`, `weight`, `alignSelf`, `zIndex`, `visible`, `visibleWhen`, `enabled`, `enabledWhen`, `clipChildren`, `hitTestable`, `focusable`, `occupiesScreenSpace`, `background`, `tint`, `cursor`, `tooltip`, `richTooltip`, `tooltipImage`, `tooltipItemContext`, `onClick`, `onDrag`, `onScroll`, `onKeyDown`, `onKeyUp`, `onCharTyped`, `onTick`, `bindEffect`, `bindLifecycle`, `findById`, `addChild`, `addChildren`, `removeChild`, `clearChildren`
-- `Align`: `START`, `CENTER`, `END`, `STRETCH`
-- `Insets`: `Insets.all(n)`, `Insets.symmetric(h, v)`, `new Insets(l, t, r, b)`
-- `OverlayLayer`: `SIDE_OVERLAY`, `POPOVER`, `TOOLTIP`
-- `PopoverPlacement`: `TOP`, `BOTTOM`, `LEFT`, `RIGHT`
-- `UIRoot`: `openPopover(anchorElement|anchorSupplier, ...)`, `openModal(content, onDismiss)`, `closeTopPopover()`, `closePopovers()`, `addGlobalKeyListener(Predicate<KeyDown>)`, `startDrag(...)`, `startPendingDrag(ox, oy, factory)`, `occupiedRects()`, `ghostDropTargets()`, `hoveredResource()`, `setTheme(UITheme)`, `dispose()`. Popovers opened with an anchor `UIElement` auto-dismiss when the anchor unmounts or hides (e.g. tab switch).
-- Cross-root / JIV interfaces: `ResourceHoverable`, `GhostDropTarget`, `DragSession.of(payload, preview)`
+### `xyz.eaker.etlib.api` & `xyz.eaker.etlib.api.manager`
+- `ETValueRegistry`: `register(cls, transformer)`, `registerLazy(cls, sup)`, `registerCodec(cls, codec [, streamCodec])`, `registerRegistry(cls, registry)`, `registerGeneric(rawCls, factory)`, `registerLookup(cls, lookup)`, `get(cls|type)`, `toSyncCodec(cls|type, registries [, fallback])`, `codecSync(codec, registries [, fallback])`, `TAG_SYNC_CODEC`
+- `IETValueTransformer<T>`: `save(ValueOutput, key, val)`, `load(ValueInput, key, existing)`, `writePacket(RegistryFriendlyByteBuf, val)`, `readPacket(buf, existing)`, `supportsInPlace()`
+- Annotations (`api.manager.annotation`): `@AutoPersist([key])`, `@AutoSync`, `@AutoRerender`, `@OnClientFieldChange(fieldName | {f1, f2})`
+- `IETManaged` / `ETManagedHolder`: `getManagedHolder()`, `getParentSyncObject()`, `markSyncDirty(fields...)`, `markAllSyncDirty()`, `save(ValueOutput)`, `load(ValueInput)`, `serializeNBT(registries)`, `deserializeNBT(registries, tag)`
+- `ETManagedBlockEntity`: `getSyncMode()` (`ETSyncMode.CHUNK_BATCH` default | `ETSyncMode.DIRECT`), `setDefaultSyncMode(mode)`, `markDirty([syncFields...])`, `AUTO_MANAGE_DATA_KEY` (`"auto_manage_data"`), `AUTO_MANAGE_SYNC_KEY` (`"auto_manage_sync"`)
+- `ETManagedSavedData`: `ETManagedSavedData.createType(id, constructor | levelFactory [, dataFixType])`, `markDirty()`
 
-### `xyz.eaker.etuilib.widget.UI` (Static DSL)
-- **Window**: `UI.window(Consumer<WindowFrame>)` — `titleTab`, `richTitleTab`, `body`, `topRightTabs`, `leftTabs`, `leftAttachment`, `addLeftEar`, `addLeftEarBottom`, `rightAttachment`, `topAttachment`, `panelOffsetY`, `tabSize/tabGap/tabAlign`
-- **Layouts**: `UI.row(...)`, `UI.column(...)`, `UI.grid(cfg, children...)`, `UI.stack(...)`, `UI.absolute([cfg])`, `UI.scrollView(cfg, children...)` (all accept `UIElement...` or `Collection<? extends UIElement>`), `UI.spacer([weight])`; declarative repeat helpers `UI.repeat(count, i -> el)`, `UI.forEach(items, item -> el | (i, item) -> el)` and `UIElement.addRepeat`/`addEach` for mixed siblings
-- **Tabs**: `new DynamicTabController(TabEntry...)`, `new TabEntry(id, tooltip, icon, factory)`, `TabEntry.ofRich(...)`, `UI.tabContent(controller)`
-- **Basic**: `UI.label(str|sup)`, `UI.richLabel(comp|sup)`, `UI.button(str)` (text-only), `UI.richButton(comp|sup)`, `UI.iconButton(Drawable|Supplier<Drawable>)` (independent `IconButton` with `.center()`), `UI.textField(State<String>)` (`.onSubmit`, `.onBlur`, `.submitOnBlur(boolean)`, `.onCancel`), `UI.intField(SyncValue|getter,setter)`, `UI.longField(SyncValue|getter,setter)` (`NumberField` with `.range`, `.step`, `.wheelStep`, draft-preserving sync), `UI.inlineEditableLabel(State<String>)`, `UI.progressBar(progress [, bgTex, fgTex])` (textured 4-way linear + `RADIAL_CW`/`RADIAL_CCW`), `UI.solidProgressBar(progress)` (solid-color bar), `UI.scrollBar(State|ScrollView|VirtualScrollList|ScrollableSlotGrid)`, `UI.scrollBarEar(...)`, `UI.leftScrollBarEar(...)`
-- **Ears**: `UI.leftEar(content)`, `UI.scrollBarEar(ScrollView|VirtualScrollList|State<Float>, height)`
-- **Config**: `UI.checkbox(State<Boolean> [, label])`, `UI.slider(State<Float>, min, max [, step])`, `UI.intSlider(State<Integer>, min, max [, step])`, `UI.rangeSlider(...)`, `UI.intRangeSlider(...)`, `UI.dropdown(State<T>, list|sup)`, `UI.colorPicker(State<Integer>)`
-- **Containers / Lists / Popups**: `UI.displayPanel([scrollable])`, `UI.collapsiblePanel(title, icon, body)`, `UI.dialog(title, content)`, `UI.choicePopover(options, cols, cellW, cellH, curSup, onSelect)`, `UI.virtualScrollList(ObservableList, (i, item) -> el)`, `UI.pagedGrid(ObservableList|Supplier, (i, item) -> el)`
-- **Slots**: `UI.slot(key [, group])`, `UI.slot(idx [, group])`, `UI.playerInventory()`, `UI.fluidSlot(fluidSup, amtSup, capSup)`, `UI.ghostItemSlot(sampleSup, onSet)`, `UI.ghostFluidSlot(fluidSup, onSet)`, `UI.virtualStorageSlot(keySup, countSup)`
+### `xyz.eaker.etlib.api.ui`
+- **`ETUI` (Static DSL)**:
+  - **Window**: `ETUI.window(Consumer<WindowFrame>)` — `titleTab`, `richTitleTab`, `body`, `topRightTabs`, `leftTabs`, `leftAttachment`, `addLeftEar`, `addLeftEarBottom`, `rightAttachment`, `topAttachment`, `panelOffsetY`, `tabSize/tabGap/tabAlign`
+  - **Layouts**: `ETUI.row(...)`, `ETUI.column(...)`, `ETUI.grid(cfg, children...)`, `ETUI.stack(...)`, `ETUI.absolute([cfg])`, `ETUI.scrollView(cfg, children...)`, `ETUI.spacer([weight])`, `ETUI.repeat(count, i -> el)`, `ETUI.forEach(items, fn)`
+  - **Widgets**: `ETUI.label`, `ETUI.richLabel`, `ETUI.button`, `ETUI.richButton`, `ETUI.iconButton`, `ETUI.textField`, `ETUI.intField`, `ETUI.longField`, `ETUI.inlineEditableLabel`, `ETUI.progressBar`, `ETUI.solidProgressBar`, `ETUI.scrollBar`, `ETUI.scrollBarEar`, `ETUI.leftScrollBarEar`, `ETUI.leftEar`, `ETUI.checkbox`, `ETUI.slider`, `ETUI.intSlider`, `ETUI.rangeSlider`, `ETUI.intRangeSlider`, `ETUI.dropdown`, `ETUI.colorPicker`, `ETUI.tabContent`, `ETUI.displayPanel`, `ETUI.collapsiblePanel`, `ETUI.dialog`, `ETUI.choicePopover`, `ETUI.virtualScrollList`, `ETUI.pagedGrid`, `ETUI.canvas`
+  - **Slots**: `ETUI.slot(key [, group])`, `ETUI.slot(idx [, group])`, `ETUI.playerInventory()`, `ETUI.fluidSlot(fluidSup, amtSup, capSup)`, `ETUI.ghostItemSlot(sampleSup, onSet)`, `ETUI.ghostFluidSlot(fluidSup, onSet)`, `ETUI.virtualStorageSlot(keySup, countSup)`
+- **Hosts & Containers**:
+  - `ETMenu`, `ETContainerScreen<T>`, `ETScreen`, `ETSlot` (`canPlace`, `canTake`, `maxSize`, `onTake`, `onChange`, `allowPickAll`, `rebind`/`unbind`, `activeWhen`/`andActiveWhen`)
+  - `ETUIContext<D>`: `data()`, `player()`, `registries()`, `syncCodec(cls [, fallback])`, `ghostItemSlot(...)`, `ghostFluidSlot(...)`, `syncValue(...)`, `syncAction(...)`, `tabScope(...)`, `scrollableSlotGrid(...)`, `onSlotClick`, `canTakeForPickAll`, `onQuickMove`, `onBroadcastChanges`, `onClose`, `theme(UITheme)`
+  - `ETUIManager`, `ETUIFactory<D>`, `ETBlockEntityUIFactory.INSTANCE.open(player, pos/be [, side] [, extra])`, `ETPosUIData`
+  - `IETUIHolder`, `IETUIBaseHolder<D>`, `IETUIScreen`, `GuiGraphicsCanvas`
+  - `ETClientOverlayManager.INSTANCE.registerOverlay(ctx -> UIElement)` + static `hostOccupiedRects(Screen)` / `hoveredHostResource(Screen)` / `hostGhostDropTargets(Screen)`
+  - `ETThemeManager`: reloads `assets/<namespace>/et_themes/<id>.json` on `F3+T`
 
-### `xyz.eaker.etuilib.sync`
-- `SyncCodec`: `INT`, `LONG`, `FLOAT`, `DOUBLE`, `BOOLEAN`, `STRING`, `STRING_LIST`, `UNIT`, `enumCodec(Class<E>)`
-- `SyncValue`: `readOnly(codec, init, getter)`, `readWrite(codec, init, getter, setter)`, `state()`, `get()`, `requestChange(val)`
-- `SyncAction`: `SyncAction.of(Runnable)`, `new SyncAction<>(codec, Consumer<T>)`, `invoke()`, `invoke(payload)`
-- `SlotGroup`: `new SlotGroup(name, shiftClickPriority [, allowShiftTransfer])`
-
-### `xyz.eaker.etuilib.render` & `neoforge`
-- `UITheme`: Builtins `VANILLA`, `DARK`, `ENDLESS_TECH`; `UITheme.setGlobal(t)`, `UITheme.globalState()`, `UITheme.builder(id, name).parent(...).tintPanelGroup(argb).tint(slot, argb).texture(slot, spec).build()`, `UITheme.register(t)`
-- Resource-pack themes: `assets/<namespace>/et_themes/<id>.json` (auto-reloaded on `F3+T` by `ThemeManager`)
-- `Drawable`: `solid(argb)`, `standardPanel([tint])`, `slot()`, `texture(spec [, tint])`, `themed(slotKey [, tint])`, `bordered(bg, border)`
-- `TextureSpec`: `full(id, w, h)`, `uv(id, tw, th, u, v, uW, vH)`, `nineSlice(id, w, h, border)`, `nineSlice(id, w, h, l, t, r, b)`, `sprite(spriteId)`
-- `IETUIScreen`: Minimal `UIRoot uiRoot()` interface implemented by `ETContainerScreen`, `ETScreen`, and hybrid custom screens; `UIRoot.occupiedRects()` collects `baseContent`, `SIDE_OVERLAY`, and `POPOVER`.
-- `ETSlot`: `canPlace(boolean|Predicate|Collection<?>|ItemLike...|ItemStack...|TagKey<Item>|Ingredient)` (`.filter` alias retained), `canTake(boolean|Predicate<Player>|BiPredicate<Player,ItemStack>)`, `maxSize(int|ToIntFunction<ItemStack>)`, `onTake(BiConsumer<Player,ItemStack>)`, `onChange(Runnable|Consumer<ItemStack>)`, `allowPickAll(boolean)`, `rebind`/`unbind`, `activeWhen`/`andActiveWhen`.
-- `ETDynamicMenu` & `ETContainerScreen`: `ETDynamicMenu.stillValid` binds the initial holder instance + level by default (`ETUIFactory.requireSameHolderInstance()` defaults to `true`); `ETContainerScreen` syncs `leftPos`/`topPos`/`imageWidth`/`imageHeight` from root `WindowFrame` and exposes `mainPanelRect()`.
-- `ETUIContext` scopes & scroll grids: `ctx.tabScope(syncKey, initialTab [, canSelect])` (`forTab(id)` scopes `addNamedSlot`/`syncAction`/`onSlotClick`/`onQuickMove` to the synced server active tab and binds `DynamicTabController`); `ctx.scrollableSlotGrid(syncKey, ...)` drives wheel, `ScrollBar`, client slot layout, and server `activeWhen` from one `SyncedRowWindow`.
-- `ETMenu` / `ETUIContext` hooks (all return `Runnable` unregister handle): `onSlotClick` (returns `true` to consume; exceptions propagate), `canTakeForPickAll` (strict AND with `super` + `ETSlot.allowPickAll(boolean)`), `onQuickMove` (`null` = fall through to `SlotGroup`, non-null incl. `ItemStack.EMPTY` = handled), `onBroadcastChanges` (runs before `super.broadcastChanges()` -> `syncManager.broadcastChanges()`), `onClose` (idempotent, exception-isolated on `ETMenu.removed(Player)`). Default `quickMoveStack` validates `mayPickup`, writes back via `setByPlayer`, routes machine->player (merge across inv+hotbar first) and player->machine->other-player-group.
-- `NeoForgeSyncCodecs` & `NeoForgeGhostSlots`: `TAG`, `registry(codec, registries)`, `itemStack`/`fluidStack`/`itemResource`/`fluidResource`; `ctx.registries()`, `ctx.ghostItemSlot(getter, onSet)`, `ctx.ghostFluidSlot(getter, onSet [, customItemExtractor])`; `ThemeSlot.FLUID_SLOT` (`fluid_slot.png`) is default background for `FluidSlotWidget` and `GhostFluidSlot`.
-- `PosUIData` & `BlockEntityUIFactory`: optional `@Nullable Direction side` and non-null `CompoundTag extra` with `open(player, pos/blockEntity [, side] [, extra])` overloads.
-- `ClientOverlayManager.INSTANCE.registerOverlay(ctx -> UIElement)`: Zero-Mixin overlay on any MC `Screen` with `ctx.hostOccupiedRects()`, `ctx.hoveredHostResource()`, `ctx.hostGhostDropTargets()`, `ctx.overlayRoot()`, plus static `ClientOverlayManager.hostOccupiedRects(Screen)` / `hoveredHostResource(Screen)` / `hostGhostDropTargets(Screen)`.
+### `xyz.eaker.etlib.ui.{core,layout,render,sync,widget}`
+- `ui.core`: `State<T>`, `Computed<T>`, `ObservableList<T>`, `Reactive`, `UIElement`, `UIRoot`, `Align`, `Insets`, `Rect`, `Size`, `Constraints`, `OverlayLayer`, `PopoverPlacement`, `IUIEvent`, `IGhostDropTarget`, `IResourceHoverable`, `DragSession`
+- `ui.sync`: `ISyncCodec` (`INT`, `LONG`, `FLOAT`, `DOUBLE`, `BOOLEAN`, `STRING`, `STRING_LIST`, `UNIT`, `enumCodec`), `SyncManager`, `SyncValue`, `SyncAction`, `SlotGroup`, `SyncedTabScope`, `SyncedRowWindow`
+- `ui.render`: `UITheme` (`VANILLA`, `DARK`, `ENDLESS_TECH`, default texture namespace `"etlib:textures/gui/theme/"`), `ThemeSlot`, `TextureSpec`, `IDrawable`, `IUICanvas`
