@@ -5,6 +5,7 @@ import xyz.eaker.etlib.ui.core.IGhostDropTarget;
 import xyz.eaker.etlib.ui.core.ObservableList;
 import xyz.eaker.etlib.ui.core.Rect;
 import xyz.eaker.etlib.ui.core.State;
+import xyz.eaker.etlib.ui.core.UICursor;
 import xyz.eaker.etlib.ui.core.UIElement;
 import xyz.eaker.etlib.ui.core.UIRoot;
 import xyz.eaker.etlib.ui.render.IUICanvas;
@@ -209,5 +210,41 @@ class WidgetsBatch2Test {
         root.layoutIfNeeded();
         assertTrue(grid.scrollOffsetState().get() > 1500f);
         assertTrue(grid.mountedItemCount() <= 36);
+    }
+
+    @Test
+    void storageAndGhostItemSlotsUseDefaultCursorAndSilentClickByDefault() {
+        AtomicInteger clickSoundCount = new AtomicInteger();
+        AtomicInteger interactCount = new AtomicInteger();
+
+        VirtualStorageSlot<String> silentSlot = ETUI.virtualStorageSlot(() -> "iron_ingot", () -> 64L)
+                .onInteract(e -> interactCount.incrementAndGet());
+        VirtualStorageSlot<String> soundSlot = ETUI.virtualStorageSlot(() -> "gold_ingot", () -> 32L)
+                .onInteract(e -> interactCount.incrementAndGet())
+                .playClickSound(true);
+        GhostItemSlot<String> ghostItemSlot = ETUI.ghostItemSlot(() -> "copper_ingot", s -> {});
+
+        UIRoot root = new UIRoot(ETUI.row(r -> r.gap(4).padding(10), silentSlot, soundSlot, ghostItemSlot));
+        root.setClickSoundPlayer(clickSoundCount::incrementAndGet);
+        root.resize(200, 100);
+        root.layoutIfNeeded();
+
+        assertEquals(UICursor.DEFAULT, silentSlot.resolvedCursor());
+        assertEquals(UICursor.DEFAULT, soundSlot.resolvedCursor());
+        assertEquals(UICursor.DEFAULT, ghostItemSlot.resolvedCursor());
+
+        double sx = silentSlot.globalRect().x() + 9;
+        double sy = silentSlot.globalRect().y() + 9;
+        root.onMouseDown(sx, sy, 0);
+        root.onMouseUp(sx, sy, 0);
+        assertEquals(1, interactCount.get());
+        assertEquals(0, clickSoundCount.get());
+
+        double ax = soundSlot.globalRect().x() + 9;
+        double ay = soundSlot.globalRect().y() + 9;
+        root.onMouseDown(ax, ay, 0);
+        root.onMouseUp(ax, ay, 0);
+        assertEquals(2, interactCount.get());
+        assertEquals(1, clickSoundCount.get());
     }
 }

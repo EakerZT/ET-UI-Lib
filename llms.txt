@@ -1,7 +1,7 @@
 # etlib (Endless Tech Foundation Library) — AI Agent Quick Reference
 
 > Single-page, zero-hallucination reference for coding agents integrating `etlib` in Minecraft **26.1.2 / NeoForge 26.1.2.114+ / Java 25** mods.
-> Detailed guides: `docs/auto-manage.md`, `docs/getting-started.md`, `docs/layout-and-reactive.md`, `docs/widgets.md`, `docs/sync-and-slots.md`, `docs/overlays-and-theme.md`, `docs/migration-to-etlib.md`.
+> Detailed guides: `docs/auto-manage.md`, `docs/search.md`, `docs/getting-started.md`, `docs/layout-and-reactive.md`, `docs/widgets.md`, `docs/sync-and-slots.md`, `docs/overlays-and-theme.md`, `docs/migration-to-etlib.md`.
 
 ## 1. Coordinates & Setup
 - Maven repo: `https://maven.eaker.xyz/releases`
@@ -29,6 +29,9 @@
 5. **Lifecycle & Window Centering**:
    - Attach reactive listeners via `element.visibleWhen(...)`, `element.bindEffect(...)`, or `element.bindLifecycle(...)` so subscriptions auto-dispose on `UIRoot.dispose()`.
    - `WindowFrame` centers strictly on `mainPanel`; side ears/scrollbars never shift horizontal centering.
+6. **Pluggable Search Dispatch (`xyz.eaker.etlib.api.search`)**:
+   - Downstream consumers (e.g. `jiv`, UI filters) call `ETSearch.contains/containsIgnoreCase/matches` for lightweight matching or `ETSearch.createStorageBuilder([id])` / `ETSearch.storageBuilderFactory()` for indexed single-token search; subscribe via `ETSearchRegistry.addChangeListener(...)` to invalidate caches when providers/settings change (invoke the returned `Runnable` on dispose).
+   - Search providers (e.g. `et-pinyin`) register via `ETSearchRegistry.register(id, priority, provider)` with `priority > 0` during early client init (so vanilla `SearchTree#plainText` intercepted by `SearchTreeMixin` picks them up), and call `ETSearchRegistry.notifyChanged()` whenever runtime config changes.
 
 ## 3. Minimal AutoManage + Dynamic UI Template
 

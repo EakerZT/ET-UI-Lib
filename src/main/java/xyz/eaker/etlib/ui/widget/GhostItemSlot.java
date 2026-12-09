@@ -91,7 +91,7 @@ public class GhostItemSlot<I> extends AbstractSlotWidget implements IGhostDropTa
     @Override
     public UICursor resolvedCursor() {
         if (cursor != null) return cursor;
-        return isEffectivelyEnabled() ? UICursor.POINTER : UICursor.NOT_ALLOWED;
+        return isEffectivelyEnabled() ? UICursor.DEFAULT : UICursor.NOT_ALLOWED;
     }
 
     @Override

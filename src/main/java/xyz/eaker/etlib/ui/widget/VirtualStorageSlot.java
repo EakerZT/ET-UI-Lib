@@ -23,6 +23,7 @@ public class VirtualStorageSlot<K> extends AbstractSlotWidget {
     private Function<K, IDrawable> iconRenderer;
     private Consumer<IUIEvent.MouseClick> onInteract;
     private boolean fluidUnit = false;
+    private boolean playClickSound = false;
 
     public VirtualStorageSlot(Supplier<K> keySupplier, LongSupplier countSupplier) {
         this.keySupplier = keySupplier;
@@ -44,6 +45,11 @@ public class VirtualStorageSlot<K> extends AbstractSlotWidget {
         return this;
     }
 
+    public VirtualStorageSlot<K> playClickSound(boolean playClickSound) {
+        this.playClickSound = playClickSound;
+        return this;
+    }
+
     public long currentCount() {
         return countSupplier != null ? Math.max(0L, countSupplier.getAsLong()) : 0L;
     }
@@ -57,8 +63,7 @@ public class VirtualStorageSlot<K> extends AbstractSlotWidget {
     @Override
     public UICursor resolvedCursor() {
         if (cursor != null) return cursor;
-        if (!isEffectivelyEnabled()) return UICursor.NOT_ALLOWED;
-        return onInteract != null ? UICursor.POINTER : UICursor.DEFAULT;
+        return isEffectivelyEnabled() ? UICursor.DEFAULT : UICursor.NOT_ALLOWED;
     }
 
     @Override
@@ -96,7 +101,7 @@ public class VirtualStorageSlot<K> extends AbstractSlotWidget {
             return;
         }
         if (event instanceof IUIEvent.MouseClick click && onInteract != null) {
-            if (root != null) root.playClickSound();
+            if (playClickSound && root != null) root.playClickSound();
             onInteract.accept(click);
             click.consume();
             return;
