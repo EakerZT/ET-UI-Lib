@@ -89,6 +89,12 @@ public class GrinderBlockEntity extends ETManagedBlockEntity implements IETUIHol
 - `ETManagedBlockEntity`: `getSyncMode()` (`ETSyncMode.CHUNK_BATCH` default | `ETSyncMode.DIRECT`), `setDefaultSyncMode(mode)`, `markDirty([syncFields...])`, `AUTO_MANAGE_DATA_KEY` (`"auto_manage_data"`), `AUTO_MANAGE_SYNC_KEY` (`"auto_manage_sync"`)
 - `ETManagedSavedData`: `ETManagedSavedData.createType(id, constructor | levelFactory [, dataFixType])`, `markDirty()`
 
+### `xyz.eaker.etlib.api.search`
+- `ETSearch`: `contains(target, query)`, `containsIgnoreCase(target, query)`, `matches(target, query)`, `createStorageBuilder([id])`, `createStorage([id])`, `storageBuilderFactory()`
+- `ETSearchRegistry`: `DEFAULT_PROVIDER_ID` (`etlib:default`), `DEFAULT_PRIORITY` (`0`), `register(id, priority, provider)`, `unregister(id)`, `setPreferredProvider(id)`, `getActiveProvider()`, `getActiveProviderId()`, `addChangeListener(Runnable)` (returns unsubscribe handle), `notifyChanged()`
+- `IETSearchProvider`: `contains(target, query)`, `containsIgnoreCase(target, query)`, `matches(target, query)`, `storageBuilderFactory()`
+- `IETSearchStorage<T>` / `IETSearchStorageBuilder<T>` / `IETSearchStorageFactory` / `IETSearchStorageBuilderFactory`: two-phase `put -> build` + runtime `put` search storage contract (default backend: `BakedSubstringIndex`, also powers vanilla `SearchTree#plainText` via client Mixin).
+
 ### `xyz.eaker.etlib.api.ui`
 - **`ETUI` (Static DSL)**:
   - **Window**: `ETUI.window(Consumer<WindowFrame>)` — `titleTab`, `richTitleTab`, `body`, `topRightTabs`, `leftTabs`, `leftAttachment`, `addLeftEar`, `addLeftEarBottom`, `rightAttachment`, `topAttachment`, `panelOffsetY`, `tabSize/tabGap/tabAlign`
