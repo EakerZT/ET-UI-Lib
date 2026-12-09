@@ -5,7 +5,7 @@
 
 ## 1. Coordinates & Setup
 - Maven repo: `https://maven.eaker.xyz/releases`
-- Artifact: `io.github.eakerzt:etlib-26.1.2-neoforge:0.1`
+- Artifact: `io.github.eakerzt:etlib-26.1.2-neoforge:0.2`
 - Mod ID: `etlib` (auto-registers UI S2C/C2S payloads, AutoManage `ChunkSyncBatchS2CPayload` + `ServerTickEvent.Post` batcher, `ETThemeManager`, and `ETClientOverlayManager` — do NOT register them manually).
 - Base package: `xyz.eaker.etlib` (downstream mods primarily import from `xyz.eaker.etlib.api.*` and `xyz.eaker.etlib.ui.*`).
 
